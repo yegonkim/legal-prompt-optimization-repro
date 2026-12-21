@@ -68,7 +68,11 @@ def main():
             errors.append((name, "binary/log/archive artifact tracked"))
         if p.suffix == ".jsonl" and p.parts[0] != "examples":
             errors.append((name, "raw JSONL tracked"))
-        if p.parts[0] == "results" and (len(p.parts) < 2 or p.parts[1] != "sequential"):
+        if (
+            p.parts[0] == "results"
+            and name != "results/qwen3.5-4b/metrics.json"
+            and (len(p.parts) < 2 or p.parts[1] != "sequential")
+        ):
             errors.append((name, "uncurated result artifact tracked"))
         body = subprocess.check_output(["git", "show", ":" + name], cwd=root)
         if len(body) > 2_000_000:

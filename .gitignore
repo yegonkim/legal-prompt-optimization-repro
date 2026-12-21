@@ -56,3 +56,7 @@ runs/
 !/results/sequential/*/prompts.json
 
 /NOTICE
+
+!/results/qwen3.5-4b/
+/results/qwen3.5-4b/*
+!/results/qwen3.5-4b/metrics.json

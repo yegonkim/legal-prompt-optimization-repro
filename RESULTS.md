@@ -1,6 +1,21 @@
-# Sequential experiment results
+# Experiment results
 
-Validated saved-prompt DEV/TEST readouts. Fresh GEPA optimization has not been independently reproduced. Only sequential results are published. Joint optimization remains available through config.
+## Qwen3.5-4B paper baselines
+
+| Dataset | Evaluation set | Prompt | Primary score | Valid responses |
+|---|---|---|---:|---:|
+| [PARCEL](docs/parcel-baseline.md) | All 3,396 claims, 85 bundled opinions | Zero-shot | 87.74% macro F1 | 3,389 / 3,396 |
+| [ECtHR-NPD](https://github.com/YanyiPU/ECtHR-NPD/tree/d872781c28e10ab16a0d2c377e2eae63aee22d2f/prompts/cot) | Official test split | Static chain of thought | €11,765.61 MAE | 2,895 / 2,897 |
+
+Each example received one response with native thinking disabled, temperature 0, seed 42 and a 4,096-token output limit. Neither run used retrieval, retries or GEPA. See the [download guide](docs/datasets.md#download-the-paper-baseline-inputs) and [machine-readable metrics](results/qwen3.5-4b/metrics.json).
+
+PARCEL accuracy was **88.63%** and the false entailment rate was **5.69%**. Seven invalid JSON responses counted as misses, including false negatives for their true classes. ECtHR-NPD used the authors’ static prompt and JSON schema with locally formatted metadata and judgment facts. Two outputs reached the token limit without an award and were excluded from MAE.
+
+These scores use different evaluation sets and generation settings from the sampled Phi-4 Mini runs below. To measure a prompt improvement, evaluate both prompts on the same held-out examples with the same model and decoding settings.
+
+## Phi-4 Mini sequential experiments
+
+Validated saved-prompt DEV/TEST readouts. Fresh GEPA optimization has not been independently reproduced. Joint optimization remains available through config.
 
 All eight [configs](configs/experiments/suite.yaml), final prompts and metrics are indexed in the [catalog](results/sequential/catalog.json). Raw responses, checkpoints, datasets and logs are excluded.
 

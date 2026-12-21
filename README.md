@@ -26,6 +26,8 @@ legal-prompts smoke --config configs/experiments/ledgar.yaml --out runs/smoke-le
 
 The smoke test uses synthetic problems and exercises four responses, the judge and reflection, plus sampled answer forcing when enabled. No dataset preparation is needed for this check.
 
+See the [Qwen3.5-4B paper baselines](RESULTS.md#qwen35-4b-paper-baselines) for PARCEL and ECtHR-NPD, including scores and response coverage.
+
 ## Prepare data
 
 ```bash

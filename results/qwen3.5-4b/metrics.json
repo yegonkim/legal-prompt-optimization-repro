@@ -1,0 +1,63 @@
+{
+  "model": "Qwen/Qwen3.5-4B",
+  "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "engine": "vLLM 0.33.0",
+  "generation": {
+    "enable_thinking": false,
+    "temperature": 0,
+    "seed": 42,
+    "max_tokens": 4096,
+    "draws": 1,
+    "retries": 0
+  },
+  "datasets": {
+    "parcel": {
+      "scope": "All claims",
+      "prompt": "https://github.com/mmikaildemir/PARCEL/blob/79171a4edfa6279e2e039a43649e604d82ba94a4/prompts.txt#L177",
+      "opinions_sha256": "9409f0cf87261be0bf18b2717ca757a9b3cb5f08997fa1ea97b3d62757e50faa",
+      "n": 3396,
+      "valid": 3389,
+      "failed": 7,
+      "coverage": 0.9979387514723204,
+      "accuracy": 0.8863368669022379,
+      "macro_f1": 0.8774093177070462,
+      "class_f1": {
+        "Supported": 0.8787366046249295,
+        "Refuted": 0.9137679041216019,
+        "Not Found": 0.8397234443746072
+      },
+      "false_entailment_rate": 0.0569297212406753,
+      "counts_by_gold_then_prediction": {
+        "Supported": {
+          "Supported": 779,
+          "Refuted": 43,
+          "Not Found": 26,
+          "invalid": 1
+        },
+        "Refuted": {
+          "Supported": 86,
+          "Refuted": 1563,
+          "Not Found": 48,
+          "invalid": 1
+        },
+        "Not Found": {
+          "Supported": 59,
+          "Refuted": 117,
+          "Not Found": 668,
+          "invalid": 5
+        }
+      }
+    },
+    "ecthr_npd": {
+      "scope": "Official test split",
+      "prompt": "https://github.com/YanyiPU/ECtHR-NPD/blob/d872781c28e10ab16a0d2c377e2eae63aee22d2f/prompts/cot/static_cot_prompt.md",
+      "n": 2897,
+      "valid": 2895,
+      "failed": 2,
+      "coverage": 0.9993096306523991,
+      "output_limit_failures": 2,
+      "mae_eur_valid_only": 11765.609671848013,
+      "median_absolute_error_eur": 3000.0
+    }
+  }
+}
