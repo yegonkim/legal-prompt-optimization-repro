@@ -164,6 +164,12 @@ class OpinionHTML(HTMLParser):
             self.parts.append(text)
 
 
+def bundled_opinions():
+    archive = Path(__file__).resolve().parents[1] / "resources" / "parcel-opinions.zip"
+    with zipfile.ZipFile(archive) as bundle:
+        return json.loads(bundle.read("opinions.json"))
+
+
 def opinion_text(blob, citation):
     charset = re.search(rb'charset\s*=\s*["\x27]?([a-zA-Z0-9_-]+)', blob[:3000])
     encoding = charset.group(1).decode() if charset else "utf-8"
@@ -372,7 +378,7 @@ def prepare(
         raw = [
             json.loads(line) for line in source.read_text().splitlines() if line.strip()
         ]
-        mapping = read(opinions) if opinions else {}
+        mapping = read(opinions) if opinions else bundled_opinions()
         citations = sorted({r["citation"] for r in raw})
         retrieval = []
 
@@ -393,7 +399,7 @@ def prepare(
                     text,
                     {
                         "citation": citation,
-                        "source": "provided opinion mapping",
+                        "source": "provided opinion mapping" if opinions else "bundled parcel-opinions.zip",
                         "sha256": hashlib.sha256(text.encode()).hexdigest(),
                     },
                 )

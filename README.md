@@ -113,4 +113,4 @@ PYTHONPATH=.:tests python -m unittest discover -s tests -v
 python scripts/check_public_tree.py
 ```
 
-Tests cover GEPA orchestration, mock endpoints, caching, answer forcing, split isolation, dataset recipes and suite commands. Model weights, dataset text, raw predictions, run logs and generated audit metadata stay outside Git. The code is unlicensed; dataset and model terms are separate.
+Tests cover GEPA orchestration, mock endpoints, caching, answer forcing, split isolation, dataset recipes and suite commands. Model weights, other dataset text, raw predictions, run logs and generated audit metadata stay outside Git. The [PARCEL opinion bundle](docs/datasets.md#parcel) is included for offline use. The code is unlicensed; dataset and model terms are separate.

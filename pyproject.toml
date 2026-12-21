@@ -21,4 +21,4 @@ legal-prompts = "legal_prompt_optimization.pipeline.cli:entrypoint"
 include = ["legal_prompt_optimization*"]
 
 [tool.setuptools.package-data]
-legal_prompt_optimization = ["runtime/sitecustomize.py"]
+legal_prompt_optimization = ["runtime/sitecustomize.py", "resources/parcel-opinions.zip"]

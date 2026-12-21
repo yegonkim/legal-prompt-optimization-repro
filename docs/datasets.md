@@ -68,11 +68,13 @@ legal-prompts prepare --dataset parcel --out data/parcel.jsonl \
   --max-input-tokens 4096 --workers 4
 ```
 
-The builder downloads pinned claims and retrieves complete opinions from the official NY Courts website. It checks the opinion header/citation, substantial body text, and footnote references. The entire opinion + citation + claim must be **strictly under 4,096 tokenizer tokens**. Eligible claims are deterministically repartitioned; PARCEL has no official train/DEV/TEST split.
+The builder downloads pinned claims and reads the 85 New York Court of Appeals opinions from [parcel-opinions.zip](../legal_prompt_optimization/resources/parcel-opinions.zip). It checks the opinion header/citation, substantial body text, and footnote references. The entire opinion + citation + claim must be **strictly under 4,096 tokenizer tokens**. Eligible claims are deterministically repartitioned; PARCEL has no official train/DEV/TEST split.
 
 Claims are disjoint, but opinions can appear across splits. Opinion overlap is computed and reported. Full opinions are preserved; the builder does not truncate opinions to satisfy the filter.
 
-Some hosts are blocked by the court website. In that case, the command fails with the missing citation and cache path. Retry from a network that can access the site, supply cached official HTML under `CACHE/parcel-html/YEAR_NUMBER.htm`, or use `--opinions opinions.json` containing a citation-to-full-opinion-text mapping. `--source` optionally supplies the raw PARCEL claim JSONL. These are source access options, not substitutes for missing opinion content.
+The ZIP contains `opinions.json`, keyed by slip citation. The texts come from the [New York Official Reports](https://www.nycourts.gov/reporter/3dseries/2025/2025_03646.htm) pages for the years and slip numbers in the pinned claims. The bundle omits editorial headnotes, procedural summaries and points of counsel. See [Law Reporting Bureau guidance, item 15](https://www.nycourts.gov/REPORTER/Operations.shtml). This changes some inputs and can change token eligibility and scores compared with previous runs using full page text.
+
+Use `--opinions opinions.json` to supply your own mapping and `--source` for local PARCEL claims. The pinned claims need no live NY Courts access.
 
 ## Bring your own dataset
 
@@ -87,3 +89,15 @@ Preparation provenance and reference exposure are separate concerns. Rebuilding 
 CaseHOLD’s recipe computes the intersection of sampled DEV and FIT/SELECT IDs and removes those overlaps; it does not hardcode the two affected IDs. Its DEV cohort contains **510** cases. The reported DEV512 results use a different denominator.
 
 For the existing NPD/PARCEL study in this repository, rebuilding these cohorts does not erase prior optimization exposure: earlier NPD runs mixed official partitions, and the repartitioned PARCEL evaluation includes cases used by earlier runs. PARCEL also shares opinions across partitions. Report these results with those disclosures, rather than as pristine held-out evidence.
+
+## Download the paper baseline inputs
+
+For the Qwen3.5-4B evaluation, run this from the repository root after installation.
+
+```bash
+python scripts/datasets/download_paper_baselines.py --with-model
+```
+
+The script downloads the pinned claims, case metadata, author prompts and schema. It extracts FACTS from the 2,897 official ECtHR-NPD test judgments and collects the 85 opinions for all 3,396 PARCEL claims. It preserves long inputs and does not create GEPA splits. Omit `--with-model` to download only the data and prompts. The model adds about 8.7 GiB.
+
+The default output directory is `runs/qwen4b`. Reruns reuse cached files. Fresh downloads retain the source DOCX files. Use `--offline` to require local inputs. The downloader prefers an explicit `--opinions` mapping, then an existing `opinions.json` in the output directory, then the bundled opinions. Use a new output directory to avoid reusing earlier texts.
