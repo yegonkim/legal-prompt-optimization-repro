@@ -1,23 +1,22 @@
 # Legal prompt optimization
 
-A config-driven pipeline for **dataset preparation → GEPA prompt optimization → evaluation**. Supply a JSONL dataset and a YAML config. vLLM is the default model-serving backend; the pipeline runner connects to its endpoints and needs no GPU.
+A config-driven pipeline for **dataset preparation → GEPA prompt optimization → evaluation**. Supply a JSONL dataset and a YAML config. vLLM is the default model-serving backend; the pipeline runner connects to its endpoints.
 
 Supports classification, numeric regression and probability prediction, with response-only, judge-only, sequential and joint optimization. Generation settings, including answer forcing, apply during both optimization and evaluation.
 
 ## Install
 
-Use one Python 3.11 environment for dataset preparation, GEPA, evaluation, and both vLLM model servers:
+[Install uv](https://docs.astral.sh/uv/getting-started/installation/) and run the following from the repository root. Use one Python 3.11 environment for dataset preparation, GEPA, evaluation, and both vLLM model servers:
 
 ```bash
-python3.11 -m venv .venv
+uv sync --locked --python 3.11
 source .venv/bin/activate
-pip install -e '.[data,vllm]'
 legal-prompts --help
 ```
 
-`legal-prompts` is the only installed command. For an existing installation, reinstall with `pip install -e '.[data,vllm]'` to remove superseded console entry points.
+Run `source .venv/bin/activate` in each new shell before using the commands below. After changing dependencies in `pyproject.toml`, run `uv lock` and commit the updated `uv.lock`.
 
-The `data` extra installs source readers and tokenizers. The `vllm` extra installs pinned vLLM 0.33.0, PyTorch, Transformers, and XGrammar. The same environment runs the CLI and both servers.
+The default installation includes dataset readers, tokenizers, vLLM 0.33.0, PyTorch, Transformers, and XGrammar. See the [GPU requirements](docs/serving.md#install) before installing. The same environment runs the CLI and both servers.
 
 Before running optimization, [start the vLLM servers](docs/serving.md#install), then verify real generation:
 

@@ -19,7 +19,7 @@ def compact_grammar(schema_json):
         import xgrammar
     except ImportError as error:
         raise RuntimeError(
-            "Reference compact grammar requires the optional grammar extra"
+            "Reference compact grammar requires XGrammar. Run uv sync --locked"
         ) from error
     return str(
         xgrammar.Grammar.from_json_schema(

@@ -19,7 +19,7 @@ Use YAML or JSON. YAML is recommended because it supports comments. Complete exa
 | `evaluation` | Explicitly records the supported four-draw protocol: first draw pass@1, valid-draw vote or median. Other draw counts are rejected rather than silently ignored. Vote ties go to the first occurring tied label. |
 | `runtime` | Request concurrency, timeout, physical-completion limit, wall-clock limit, and offline tokenizer loading. Limits cover the current invocation; caches survive resume. No automatic transport retries. |
 
-The server's tokenizer is used through `/tokenize` when no tokenizer is configured. For faster student tokenization, set `models.student.tokenizer` to its Hugging Face identifier or a local directory. The example dataset configs do this. Local tokenizers require the `data` extra; model weights are not loaded by the runner.
+The server's tokenizer is used through `/tokenize` when no tokenizer is configured. For faster student tokenization, set `models.student.tokenizer` to its Hugging Face identifier or a local directory. The example dataset configs do this. The default installation includes tokenizer support. The runner does not load model weights.
 
 GEPA evaluates SELECT as a complete cohort, rather than averaging per-example macro-F1. Response optimization always uses single responses. Judge optimization uses frozen four-response FIT/SELECT banks. Joint optimization uses four response components (`actor0`…`actor3`) and one judge; a joint metric evaluation therefore consumes five initial model calls per problem. For `module_selector: all`, use a proposal budget divisible by five.
 
@@ -45,4 +45,4 @@ Additional explicit config fields:
 
 For per-case judge optimization, `max_solver_calls` includes bank generation and `max_metric_calls` applies to search only. With FIT 128/SELECT 64, the 8,411 total ceiling leaves 7,643 search calls after 768 bank draws. The general cohort protocol retains its documented separate bank accounting. Settings of the inactive joint stage do not apply to per-case sequential runs.
 
-`legal_gepa_v1` needs the optional `grammar` extra to compile its compact JSON grammar. Backend rendering/seed/feedback contracts are versioned by the protocol; different inference transports may produce different numerical outcomes. Known TEST exposure is disclosed in RESULTS.md. A reference recipe is not proof of a successful GPU score reproduction.
+`legal_gepa_v1` uses the bundled XGrammar dependency to compile its compact JSON grammar. Backend rendering/seed/feedback contracts are versioned by the protocol; different inference transports may produce different numerical outcomes. Known TEST exposure is disclosed in RESULTS.md. A reference recipe is not proof of a successful GPU score reproduction.

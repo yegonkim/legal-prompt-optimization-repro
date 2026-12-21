@@ -1,4 +1,4 @@
-name: CPU tests
+name: Pipeline tests
 on: [push, pull_request]
 jobs:
   test:
@@ -8,8 +8,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install '.[data]'
-      - run: python -m unittest discover -s tests/pipeline -v
-      - run: PYTHONPATH=.:tests python -m unittest discover -s tests -v
-      - run: python scripts/check_public_tree.py
-      - run: python -m legal_prompt_optimization.pipeline.suite --dry-run
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.14.0'
+      - run: uv sync --locked --python 3.11
+      - run: uv pip check
+      - run: uv run --no-sync python -c "import torch, vllm; assert torch.version.cuda, 'CUDA-enabled PyTorch required'"
+      - run: uv run --no-sync legal-prompts --help
+      - run: uv run --no-sync python -m unittest discover -s tests/pipeline -v
+      - run: PYTHONPATH=.:tests uv run --no-sync python -m unittest discover -s tests -v
+      - run: uv run --no-sync python scripts/check_public_tree.py
+      - run: uv run --no-sync python -m legal_prompt_optimization.pipeline.suite --dry-run

@@ -47,10 +47,9 @@ def prepare(root, opinions, workers, offline):
         cases = [r["case_id"] for r in csv.DictReader(f) if r["split"] == "test"]
     with (root / "parcel.jsonl").open(encoding="utf-8") as f:
         citations = sorted({json.loads(line)["citation"] for line in f})
-    mapping = opinions or root / "opinions.json"
     supplied = bundled_opinions()
-    if opinions or mapping.exists():
-        overrides = json.loads(mapping.read_text(encoding="utf-8"))
+    if opinions is not None:
+        overrides = json.loads(opinions.read_text(encoding="utf-8"))
         if not isinstance(overrides, dict):
             raise ValueError("Expected a JSON object mapping citations to full opinions")
         supplied.update(overrides)

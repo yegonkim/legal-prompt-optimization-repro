@@ -31,9 +31,11 @@ class PaperDownload(unittest.TestCase):
             prepare(root, mapping, 1, True)
             self.assertEqual((root / "texts" / citation).read_text(), text)
             self.assertFalse((root / "texts/001-1").exists())
-            (root / "texts" / citation).unlink()
             prepare(root, None, 1, True)
-            self.assertEqual((root / "texts" / citation).read_text(), text)
+            expected = bundled_opinions()[citation]
+            self.assertEqual((root / "texts" / citation).read_text(), expected)
+            self.assertEqual(json.loads((root / "opinions.json").read_text())[citation], expected)
+            self.assertEqual(json.loads(mapping.read_text())[citation], text)
 
     def test_reject_incomplete_opinions(self):
         citation = "2025 NY Slip Op 03646"

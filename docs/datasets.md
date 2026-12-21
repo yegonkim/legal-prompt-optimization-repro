@@ -2,7 +2,7 @@
 
 All commands write **one JSONL file** and a neighboring `.provenance.json`. Existing outputs are not overwritten. Downloads are cached, validated, and reused on subsequent attempts. Failed or missing source inputs never become synthetic examples or silently shortened opinions.
 
-Install `pip install -e '.[data]'`. The per-dataset scripts are equivalent to `legal-prompts prepare --dataset NAME`:
+Use the [shared GPU environment](serving.md#install) for dataset preparation. The per-dataset scripts are equivalent to `legal-prompts prepare --dataset NAME`:
 
 | Dataset | Script | Default split policy |
 |---|---|---|
@@ -100,4 +100,6 @@ python scripts/datasets/download_paper_baselines.py --with-model
 
 The script downloads the pinned claims, case metadata, author prompts and schema. It extracts FACTS from the 2,897 official ECtHR-NPD test judgments and collects the 85 opinions for all 3,396 PARCEL claims. It preserves long inputs and does not create GEPA splits. Omit `--with-model` to download only the data and prompts. The model adds about 8.7 GiB.
 
-The default output directory is `runs/qwen4b`. Reruns reuse cached files. Fresh downloads retain the source DOCX files. Use `--offline` to require local inputs. The downloader prefers an explicit `--opinions` mapping, then an existing `opinions.json` in the output directory, then the bundled opinions. Use a new output directory to avoid reusing earlier texts.
+The default output directory is `runs/qwen4b`. Reruns reuse cached files. Fresh downloads retain the source DOCX files. Use `--offline` to require local inputs. The downloader refreshes `opinions.json` and the PARCEL files under `texts/` from the bundled decisions on each run. Only an explicit `--opinions` mapping overrides them. Keep custom inputs separately or use a new `--out` directory to preserve an older run.
+
+For the full 3,396-claim evaluation, see the [PARCEL zero-shot baseline](parcel-baseline.md).

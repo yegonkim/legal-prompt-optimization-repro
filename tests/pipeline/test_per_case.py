@@ -1,4 +1,3 @@
-import importlib.util
 import json
 import tempfile
 import unittest
@@ -186,9 +185,6 @@ class PerCaseProtocol(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no answer forcing"):
             validate(config)
 
-    @unittest.skipUnless(
-        importlib.util.find_spec("xgrammar"), "optional grammar dependency"
-    )
     def test_native_contract_compact_grammar_and_seeded_reflector(self):
         from legal_prompt_optimization.simple_backend import SimpleBackend
 

@@ -4,14 +4,12 @@ vLLM is the default backend. **Use one environment for the entire pipeline:** da
 
 ## Install
 
-Run these commands from the repository root on Linux with Python 3.11 and an NVIDIA GPU. The unified environment uses **vLLM 0.33.0**. The pinned serving wheel uses CUDA 13.0; your driver and GPU must support it, and BF16 requires Ampere or newer. See the [official vLLM installation guide](https://docs.vllm.ai/en/stable/getting_started/installation/gpu/) for hardware-specific installation.
+[Install uv](https://docs.astral.sh/uv/getting-started/installation/) and run these commands from the repository root on Linux with Python 3.11 and an NVIDIA GPU. The unified environment uses **vLLM 0.33.0**. The pinned serving wheel uses CUDA 13.0; your driver and GPU must support it, and BF16 requires Ampere or newer. See the [official vLLM installation guide](https://docs.vllm.ai/en/stable/getting_started/installation/gpu/) for hardware-specific installation.
 
 ```bash
-python3.11 -m venv .venv
+uv sync --locked --python 3.11
 source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -e '.[data,vllm]'
-python -m pip check
+uv pip check
 python -c 'import torch; print(torch.__version__, torch.version.cuda, torch.cuda.get_device_name()); print(torch.ones(1, device="cuda") + 1)'
 legal-prompts --help
 ```
@@ -20,7 +18,7 @@ legal-prompts --help
 |---|---|---|---|---|---|
 | Phi and Gemma | 0.33.0 | 2.14.0 | 5.20.2 | 0.2.8 | `structured_outputs` |
 
-The `vllm` extra in `pyproject.toml` pins the four core serving packages, not all transitive dependencies. All supplied configs use `structured_outputs`; JSON, compact grammar, and answer-forcing choice/regex constraints use this API. See [vLLM structured outputs](https://docs.vllm.ai/en/stable/features/structured_outputs/).
+`pyproject.toml` pins the four core serving packages. `uv.lock` also pins their transitive dependencies. All supplied configs use `structured_outputs`; JSON, compact grammar, and answer-forcing choice/regex constraints use this API. See [vLLM structured outputs](https://docs.vllm.ai/en/stable/features/structured_outputs/).
 
 For a gated model, obtain access on its Hugging Face model page, then authenticate:
 
@@ -77,7 +75,7 @@ legal-prompts evaluate --data examples/toy.jsonl --config examples/smoke.yaml \
 
 - Connection refused: wait for server startup, check its logs, and verify the configured port. Downloading weights and building CUDA graphs can take time.
 - Unknown `guided_json`, `guided_choice` or `guided_regex`: use a current config with `schema_mode: structured_outputs`; these fields were removed from modern vLLM.
-- Unknown Gemma architecture or `gemma4` parser: install the pinned `vllm` extra in the active environment.
+- Unknown Gemma architecture or `gemma4` parser: run `uv sync --locked` and activate `.venv`.
 - CUDA out of memory: check other GPU processes, model weights, context length and the combined memory reservations. The launcher does not manage GPU allocation across servers.
 - Missing final reflection text: check that thinking output is parsed separately and that the configured proposer output budget is sufficient. The runner rejects truncated/empty reflection output.
 - Context overflow: inputs are never silently clipped. Check the server's loaded context against the config and the full prompt plus output budget.
