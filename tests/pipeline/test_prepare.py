@@ -96,6 +96,10 @@ class Preparation(unittest.TestCase):
                 (docs / (case + ".docx")).write_bytes(
                     docx("long " * 100 if i == 0 else "Permitted factual description.")
                 )
+            facts = root / "facts"
+            facts.mkdir()
+            (facts / "001-8").write_text(extract_facts((docs / "001-8.docx").read_bytes()))
+            (docs / "001-8.docx").unlink()
             source = root / "source.csv"
             with source.open("w") as f:
                 w = csv.DictWriter(f, fieldnames=list(raw[0]))
@@ -109,6 +113,7 @@ class Preparation(unittest.TestCase):
                     root / "out.jsonl",
                     source=source,
                     judgments_dir=docs,
+                    facts_dir=facts,
                     offline=True,
                     fit_size=1,
                     select_size=1,

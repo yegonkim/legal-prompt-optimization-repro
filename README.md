@@ -4,6 +4,27 @@ A config-driven pipeline for **dataset preparation → GEPA prompt optimization 
 
 Supports classification, numeric regression and probability prediction, with response-only, judge-only, sequential and joint optimization. Generation settings, including answer forcing, apply during both optimization and evaluation.
 
+## Pipeline overview
+
+| Stage | What happens | Output |
+|---|---|---|
+| `prepare` | Download missing sources, filter examples and assign FIT, SELECT, DEV and TEST splits. | Dataset JSONL and provenance |
+| `validate` | Check the prepared data against the experiment config. | Split counts and hashes |
+| `optimize` | GEPA improves prompts using FIT feedback and picks a winner on SELECT. Model weights stay fixed. | `winner.json` |
+| `evaluate --split dev` | Compare the starting and selected prompts on DEV. | DEV metrics and table |
+| `evaluate --split test` | Evaluate the frozen prompts on TEST. | TEST metrics and table |
+
+The [suite](#saved-prompts-and-results) runs preparation, optimization, DEV and TEST in order. You can also run each command separately. Start the [model servers](docs/serving.md) before optimization or evaluation. They download missing model weights on first launch.
+
+PARCEL and ECtHR-NPD each have [one dataset download command](docs/datasets.md#download-the-paper-baseline-inputs) shared by GEPA and paper evaluations. After installation, run these once to cache the complete sources. The commands work independently.
+
+```bash
+python scripts/datasets/download_parcel.py
+python scripts/datasets/download_ecthr_npd.py
+```
+
+After installation, you can also go straight to [Prepare data](#prepare-data) to fetch missing sources automatically. HUDOC downloads default to four workers. Use `--workers` to override the default.
+
 ## Install
 
 [Install uv](https://docs.astral.sh/uv/getting-started/installation/) and run the following from the repository root. Use one Python 3.11 environment for dataset preparation, GEPA, evaluation, and both vLLM model servers:
@@ -26,7 +47,7 @@ legal-prompts smoke --config configs/experiments/ledgar.yaml --out runs/smoke-le
 
 The smoke test uses synthetic problems and exercises four responses, the judge and reflection, plus sampled answer forcing when enabled. No dataset preparation is needed for this check.
 
-See the [Qwen3.5-4B paper baselines](RESULTS.md#qwen35-4b-paper-baselines) for PARCEL and ECtHR-NPD, including scores and response coverage.
+See the [Qwen3.5-4B sequential and joint GEPA guide](docs/qwen-gepa.md) and [Qwen3.5-4B paper baselines](RESULTS.md#qwen35-4b-paper-baselines) for PARCEL and ECtHR-NPD, including scores and response coverage.
 
 ## Prepare data
 

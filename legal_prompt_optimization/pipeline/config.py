@@ -8,6 +8,7 @@ import yaml
 
 from .io import digest
 
+DEFAULT_DOWNLOAD_WORKERS = 4
 MODEL = "microsoft/Phi-4-mini-instruct"
 DEFAULTS = {
     "version": 1,

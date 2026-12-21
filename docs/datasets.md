@@ -1,6 +1,6 @@
 # Dataset preparation
 
-All commands write **one JSONL file** and a neighboring `.provenance.json`. Existing outputs are not overwritten. Downloads are cached, validated, and reused on subsequent attempts. Failed or missing source inputs never become synthetic examples or silently shortened opinions.
+The preparation commands write **one JSONL file** and a neighboring `.provenance.json`. Existing outputs are not overwritten. Downloads are cached, validated, and reused on subsequent attempts. Failed or missing source inputs never become synthetic examples or silently shortened opinions.
 
 Use the [shared GPU environment](serving.md#install) for dataset preparation. The per-dataset scripts are equivalent to `legal-prompts prepare --dataset NAME`:
 
@@ -58,7 +58,7 @@ The builder downloads the pinned case-level CSV and all referenced official HUDO
 
 Eligibility requires nonempty FACTS with **strictly fewer than 4,096 tokens**, using the configured pinned tokenizer. Filtering happens over each full official pool before seed-42 sampling: FIT/SELECT from official train, DEV from validation, TEST from test. Missing section boundaries and length exclusions are recorded with case IDs. Download failures stop preparation rather than exclude a case silently. Brief FACTS referring to excluded appendices remain eligible, and this information limitation is recorded.
 
-The full download can be substantial. Resume using the same cache directory. For existing sources, use `--source case_level.csv --judgments-dir PATH`; `--offline` requires every judgment and the tokenizer to be cached. No prior FACTS audit or run directory is needed.
+The [dataset downloader](#download-the-paper-baseline-inputs) caches extracted FACTS by HUDOC case ID. Use `--facts-dir` for an alternative directory of extracted text. Missing cases still use DOCX files. The full download can be substantial. Resume using the same cache directory. For existing sources, use `--source case_level.csv --judgments-dir PATH`; `--offline` requires each case to have either extracted facts or a cached judgment, plus a local tokenizer and CSV. No prior FACTS audit or run directory is needed.
 
 ## PARCEL
 
@@ -92,14 +92,26 @@ For the existing NPD/PARCEL study in this repository, rebuilding these cohorts d
 
 ## Download the paper baseline inputs
 
-For the Qwen3.5-4B evaluation, run this from the repository root after installation.
+GEPA and the paper baselines share the same source cache. From the repository root after [installation](../README.md#install), run the command for the dataset you need.
 
 ```bash
-python scripts/datasets/download_paper_baselines.py --with-model
+python scripts/datasets/download_parcel.py
+python scripts/datasets/download_ecthr_npd.py
 ```
 
-The script downloads the pinned claims, case metadata, author prompts and schema. It extracts FACTS from the 2,897 official ECtHR-NPD test judgments and collects the 85 opinions for all 3,396 PARCEL claims. It preserves long inputs and does not create GEPA splits. Omit `--with-model` to download only the data and prompts. The model adds about 8.7 GiB.
+| Dataset | Downloaded or unpacked | Cache layout |
+|---|---|---|
+| PARCEL | All 3,396 claims, 85 bundled opinions and the authors’ prompts. No official splits. | Pinned claims JSONL, `parcel/opinions.json`, `parcel/prompts.txt` |
+| ECtHR-NPD | 10,217 train, 1,461 validation and 2,897 test judgments, case metadata, static CoT prompt and schema | Pinned CSV, `npd-judgments/`, `npd-facts/`, `ecthr_npd/` |
 
-The default output directory is `runs/qwen4b`. Reruns reuse cached files. Fresh downloads retain the source DOCX files. Use `--offline` to require local inputs. The downloader refreshes `opinions.json` and the PARCEL files under `texts/` from the bundled decisions on each run. Only an explicit `--opinions` mapping overrides them. Keep custom inputs separately or use a new `--out` directory to preserve an older run.
+Each script prints the pinned source file path. Both default to `.source-cache/`. Use the same `--cache-dir` for downloading and preparing. Repeat the command after an interruption to reuse cached files, or add `--offline` to check local availability. HUDOC uses four workers and backs off after HTTP 429. Reduce concurrency with `--workers 2` if needed. Cases without a usable FACTS section are recorded in `ecthr_npd/coverage.json` and their original judgments are retained.
 
-For the full 3,396-claim evaluation, see the [PARCEL zero-shot baseline](parcel-baseline.md).
+If you already used the former paper downloader, import its extracted facts once with `python scripts/datasets/download_ecthr_npd.py --facts-dir runs/qwen4b/texts`. Only missing cases need DOCX downloads. Existing PARCEL opinion mappings do not override the bundled version.
+
+The download scripts do not filter cases, create GEPA splits or fetch model weights. Use [NPD](#npd) or [PARCEL](#parcel) preparation to create the GEPA JSONL. Offline preparation also requires a local tokenizer. For the paper baselines, use the official ECtHR-NPD test rows and all PARCEL claims without the GEPA token filter. See the [PARCEL zero-shot baseline](parcel-baseline.md).
+
+To download the optional Qwen3.5-4B model separately (about 8.7 GiB), run
+
+```bash
+hf download Qwen/Qwen3.5-4B --revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a --max-workers 4
+```

@@ -7,7 +7,7 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
-from .config import DEFAULTS, inference_signature, load
+from .config import DEFAULT_DOWNLOAD_WORKERS, DEFAULTS, inference_signature, load
 from .engine import evaluate, metric, optimize, task_for
 from .io import dataset, digest, file_hash, read, validate_contract, write
 
@@ -99,6 +99,7 @@ def main(argv=None, backend_factory=None):
     p.add_argument("--source", type=Path)
     p.add_argument("--opinions", type=Path)
     p.add_argument("--judgments-dir", type=Path)
+    p.add_argument("--facts-dir", type=Path, help="Reuse extracted ECtHR FACTS files named by HUDOC ID")
     for k in ["fit", "select", "dev", "test"]:
         p.add_argument("--" + k + "-size", type=int)
     p.add_argument("--seed", type=int, default=42)
@@ -107,7 +108,10 @@ def main(argv=None, backend_factory=None):
     p.add_argument(
         "--tokenizer-revision", default=DEFAULTS["models"]["student"]["revision"]
     )
-    p.add_argument("--workers", type=int, default=4)
+    p.add_argument(
+        "--workers", type=int, default=DEFAULT_DOWNLOAD_WORKERS,
+        help="Concurrent dataset downloads (default %(default)s)",
+    )
     p = commands.add_parser("serve")
     p.add_argument("--config", type=Path, required=True)
     p.add_argument("--role", choices=["student", "proposer"], required=True)

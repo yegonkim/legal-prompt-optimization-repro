@@ -8,6 +8,7 @@ import random
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
@@ -17,6 +18,7 @@ from pathlib import Path
 
 from .. import data as source_data
 from .. import simple_data as sources
+from .config import DEFAULT_DOWNLOAD_WORKERS
 from .io import dataset as validate_dataset
 from .io import dumps, file_hash, read, write
 
@@ -133,10 +135,40 @@ def download(url, path, offline=False, validator=None):
             tmp.write_bytes(blob)
             tmp.replace(path)
             return blob
-        except Exception:
+        except Exception as exc:
             if attempt == 2:
                 raise
-            time.sleep(attempt + 1)
+            delay = attempt + 1
+            if isinstance(exc, urllib.error.HTTPError) and exc.code == 429:
+                retry = (exc.headers or {}).get("Retry-After", "")
+                delay = max(30 * delay, int(retry) if retry.isdecimal() else 0)
+            time.sleep(delay)
+
+
+def npd_facts(case, docs, facts_dir, offline):
+    """Read extracted text or validate a HUDOC judgment and extract its facts."""
+    if not re.fullmatch(r"001-\d+", case):
+        raise ValueError("Unexpected HUDOC id")
+    url = f"https://hudoc.echr.coe.int/app/conversion/docx/?library=ECHR&id={case}&filename=CASE.docx"
+
+    facts = None
+
+    def validate(blob):
+        nonlocal facts
+        # Extraction also validates the ZIP/XML. Reuse that parse.
+        facts = extract_facts(blob)
+
+    cached = Path(facts_dir) / case if facts_dir else None
+    if cached and cached.is_file():
+        blob = cached.read_bytes()
+        facts = blob.decode("utf-8")
+        if not facts.strip():
+            raise ValueError(f"Empty cached FACTS for {case}")
+        source_kind = "extracted_facts"
+    else:
+        blob = download(url, docs / (case + ".docx"), offline, validate)
+        source_kind = "hudoc_docx"
+    return facts, source_kind, hashlib.sha256(blob).hexdigest()
 
 
 class OpinionHTML(HTMLParser):
@@ -229,7 +261,8 @@ def prepare(
     max_input_tokens=4096,
     tokenizer="microsoft/Phi-4-mini-instruct",
     tokenizer_revision="cfbefacb99257ffa30c83adab238a50856ac3083",
-    workers=4,
+    workers=DEFAULT_DOWNLOAD_WORKERS,
+    facts_dir=None,
 ):
     name = sources.canonical_name(dataset)
     if name not in DATASETS:
@@ -278,6 +311,8 @@ def prepare(
             raise ValueError(
                 "NPD preparation preserves official chronological partitions; random mixing is not supported"
             )
+        if source is None and judgments_dir is None and facts_dir is None:
+            facts_dir = cache_dir / "npd-facts"
         source = (
             Path(source)
             if source
@@ -295,22 +330,12 @@ def prepare(
 
         def one(r):
             case = r["case_id"]
-            if not re.fullmatch(r"001-\d+", case):
-                raise ValueError("Unexpected HUDOC id")
-            url = f"https://hudoc.echr.coe.int/app/conversion/docx/?library=ECHR&id={case}&filename=CASE.docx"
-
-            facts = None
-
-            def validate(blob):
-                nonlocal facts
-                # Extraction also validates the ZIP/XML. Reuse that parse.
-                facts = extract_facts(blob)
-
-            blob = download(url, docs / (case + ".docx"), offline, validate)
+            facts, source_kind, sha = npd_facts(case, docs, facts_dir, offline)
             note = {
                 "id": case,
                 "official_split": r["split"],
-                "source_sha256": hashlib.sha256(blob).hexdigest(),
+                "source_kind": source_kind,
+                "source_sha256": sha,
             }
             if facts is None or not facts.strip():
                 return None, {**note, "excluded": "No reliable nonempty FACTS section"}

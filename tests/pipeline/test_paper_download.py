@@ -4,7 +4,12 @@ import unittest
 from pathlib import Path
 
 from legal_prompt_optimization.pipeline.prepare import bundled_opinions
-from scripts.datasets.download_paper_baselines import prepare, validate_opinion
+from unittest.mock import patch
+from urllib.error import HTTPError
+
+from legal_prompt_optimization.pipeline.prepare import download
+from scripts.datasets.download_ecthr_npd import fetch as fetch_npd
+from scripts.datasets.download_parcel import fetch as fetch_parcel, validate_opinion
 
 
 class PaperDownload(unittest.TestCase):
@@ -15,27 +20,48 @@ class PaperDownload(unittest.TestCase):
             validate_opinion(text, citation)
             self.assertNotRegex(text, r"HEADNOTES?|PROCEDURAL SUMMARY|POINTS OF COUNSEL")
 
-    def test_offline_cache_and_test_only_selection(self):
+    def test_all_splits_and_imported_test_facts(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            citation = "2025 NY Slip Op 03646"
-            text = citation + "\nCourt of Appeals\n" + "Opinion " * 300
-            mapping = root / "provided.json"
-            mapping.write_text(json.dumps({citation: text}))
-            (root / "parcel.jsonl").write_text(json.dumps({"citation": citation}))
-            (root / "npd.csv").write_text("case_id,split\n001-1,train\n001-2,test\n")
-            (root / "texts").mkdir()
-            (root / "texts/001-2").write_text("Case facts")
-            for name in ["prompts.txt", "static_cot_prompt.md", "static_cot_schema.json"]:
-                (root / name).write_text("fixture")
-            prepare(root, mapping, 1, True)
-            self.assertEqual((root / "texts" / citation).read_text(), text)
-            self.assertFalse((root / "texts/001-1").exists())
-            prepare(root, None, 1, True)
-            expected = bundled_opinions()[citation]
-            self.assertEqual((root / "texts" / citation).read_text(), expected)
-            self.assertEqual(json.loads((root / "opinions.json").read_text())[citation], expected)
-            self.assertEqual(json.loads(mapping.read_text())[citation], text)
+            csv = root / "source.csv"
+            csv.write_text("case_id,split\n001-1,train\n001-2,validation\n001-3,test\n")
+            old = root / "old"
+            old.mkdir()
+            (old / "001-3").write_text("Previously extracted test facts")
+            facts = root / "npd-facts"
+            facts.mkdir()
+            for name in ["001-1", "001-2"]:
+                (facts / name).write_text(name)
+            (root / "ecthr_npd").mkdir()
+            for name in ["static_cot_prompt.md", "static_cot_schema.json"]:
+                (root / "ecthr_npd" / name).write_text("fixture")
+            with patch("scripts.datasets.download_ecthr_npd.sources._download", return_value=csv):
+                fetch_npd(root, offline=True, facts_dir=old)
+                fetch_npd(root, offline=True)
+            self.assertEqual((facts / "001-3").read_text(), "Previously extracted test facts")
+            coverage = json.loads((root / "ecthr_npd/coverage.json").read_text())
+            self.assertEqual(coverage["splits"], {"train": 1, "validation": 1, "test": 1})
+
+    def test_parcel_uses_bundle_even_with_old_mapping(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "parcel").mkdir()
+            (root / "parcel/prompts.txt").write_text("fixture")
+            mapping = root / "parcel/opinions.json"
+            mapping.write_text("{}")
+            claims = root / "claims.jsonl"
+            claims.write_text("\n".join(json.dumps({"citation": c}) for c in bundled_opinions()))
+            with patch("scripts.datasets.download_parcel.sources._download", return_value=claims):
+                fetch_parcel(root, offline=True)
+            self.assertEqual(json.loads(mapping.read_text()), bundled_opinions())
+
+    def test_hudoc_rate_limit_backoff(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("urllib.request.urlopen") as get, \
+                patch("time.sleep") as sleep:
+            get.side_effect = HTTPError("url", 429, "slow down", {"Retry-After": "45"}, None)
+            with self.assertRaises(HTTPError):
+                download("https://example.org", Path(tmp) / "source")
+            self.assertEqual([c.args[0] for c in sleep.call_args_list], [45, 60])
 
     def test_reject_incomplete_opinions(self):
         citation = "2025 NY Slip Op 03646"

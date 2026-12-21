@@ -34,6 +34,7 @@ runs/
 /scripts/*
 !/scripts/datasets/
 !/scripts/check_public_tree.py
+!/scripts/run_paper_gepa.py
 /tests/test_*.py
 !/tests/test_contracts.py
 !/tests/test_gepa_integration.py
@@ -60,3 +61,9 @@ runs/
 !/results/qwen3.5-4b/
 /results/qwen3.5-4b/*
 !/results/qwen3.5-4b/metrics.json
+!/results/qwen3.5-4b/gepa/
+/results/qwen3.5-4b/gepa/*
+!/results/qwen3.5-4b/gepa/metrics.json
+!/scripts/serve_paper_gepa.sh
+!/results/qwen3.5-4b/gepa/sampled/
+!/results/qwen3.5-4b/gepa/sampled/metrics.json

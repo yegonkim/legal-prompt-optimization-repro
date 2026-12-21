@@ -13,6 +13,54 @@ PARCEL accuracy was **88.63%** and the false entailment rate was **5.69%**. Seve
 
 These scores use different evaluation sets and generation settings from the sampled Phi-4 Mini runs below. To measure a prompt improvement, evaluate both prompts on the same held-out examples with the same model and decoding settings.
 
+## Qwen3.5-4B sequential and joint GEPA
+
+The first table uses temperature 0. Each row covers 512 examples. PARCEL reports macro F1 (higher is better). ECtHR-NPD reports MAE in euros (lower is better). The first two score columns use the paper prompt. The next two use the selected response prompt or prompts. The last column uses the selected judge on four answers.
+
+| Dataset | Split | Search | Paper ×1 | Paper vote/median | Selected ×1 | Selected vote/median | Judge |
+|---|---|---|---:|---:|---:|---:|---:|
+| PARCEL | DEV | Sequential | 90.85% | 90.99% | 87.72% | 87.54% | 91.75% |
+| PARCEL | DEV | Joint | 90.85% | 90.99% | 90.85% | 91.78% | 92.08% |
+| PARCEL | TEST | Sequential | 91.55% | 91.55% | 88.62% | 88.52% | 93.78% |
+| PARCEL | TEST | Joint | 91.55% | 91.55% | 91.55% | 91.36% | 91.96% |
+| ECtHR-NPD | DEV | Sequential | 8,575.66 | 7,639.87 | 10,704.67 | 12,633.09 | 10,933.57 |
+| ECtHR-NPD | DEV | Joint | 8,575.66 | 7,639.87 | 8,575.66 | 7,639.87 | 8,632.40 |
+| ECtHR-NPD | TEST | Sequential | 10,167.03 | 9,910.63 | 11,172.54 | 11,237.78 | 11,826.65 |
+| ECtHR-NPD | TEST | Joint | 10,167.03 | 9,910.63 | 10,167.03 | 9,910.63 | 9,772.70 |
+
+PARCEL sequential search improved TEST results only with the judge. Joint search changed the second response prompt and judge, retaining the paper prompt in the first slot. Both runs used the same baseline answers. Some opinions span multiple splits. The joint judge returned 509 valid DEV answers and 511 valid TEST answers. Invalid classifications count as errors.
+
+ECtHR-NPD sequential search changed the response instruction and kept the original judge. The response search used 22 proposals before reaching the solver budget threshold. Joint search retained the complete starting program. Its TEST result reflects judging four original answers, with no learned prompt change. Sequential TEST MAE uses 511 valid first answers and 511 valid judge answers. The paper baseline and joint TEST judge each had 512 valid answers.
+
+See the [run settings and limitations](docs/qwen-gepa.md) and [metrics, selection scores and coverage](results/qwen3.5-4b/gepa/metrics.json).
+
+### Qwen temperature comparison
+
+Each temperature used fresh sequential and joint searches on the same splits. Both Qwen answers and judging used the indicated temperature. The first two columns of scores are matched baselines. The final column counts valid judge responses out of 512. See the [sampled metrics](results/qwen3.5-4b/gepa/sampled/metrics.json) for coverage, prompt changes and selection scores.
+
+| Dataset | Temp | Split | Search | Paper ×1 | Paper vote/median | Selected ×1 | Selected vote/median | Judge | Valid |
+|---|---:|---|---|---:|---:|---:|---:|---:|---:|
+| PARCEL | 0.1 | DEV | Sequential | 91.03% | 91.61% | 87.06% | 87.20% | 93.78% | 512 |
+| PARCEL | 0.1 | TEST | Sequential | 91.59% | 91.74% | 86.52% | 86.94% | 92.27% | 511 |
+| PARCEL | 0.1 | DEV | Joint | 91.03% | 91.61% | 91.03% | 91.89% | 90.58% | 512 |
+| PARCEL | 0.1 | TEST | Joint | 91.59% | 91.74% | 91.59% | 91.45% | 91.14% | 512 |
+| ECtHR-NPD | 0.1 | DEV | Sequential | 8,415.76 | 7,718.05 | 9,732.17 | 8,556.28 | 8,390.88 | 511 |
+| ECtHR-NPD | 0.1 | TEST | Sequential | 10,583.93 | 9,865.52 | 14,464.32 | 12,529.04 | 13,372.94 | 511 |
+| ECtHR-NPD | 0.1 | DEV | Joint | 8,415.76 | 7,718.05 | 8,415.76 | 7,718.05 | 8,066.03 | 511 |
+| ECtHR-NPD | 0.1 | TEST | Joint | 10,583.93 | 9,865.52 | 10,583.93 | 9,865.52 | 10,485.20 | 512 |
+| PARCEL | 0.7 | DEV | Sequential | 81.93% | 86.61% | 82.91% | 86.90% | 90.18% | 506 |
+| PARCEL | 0.7 | TEST | Sequential | 83.25% | 87.56% | 83.76% | 85.79% | 88.83% | 511 |
+| PARCEL | 0.7 | DEV | Joint | 81.93% | 86.61% | 81.93% | 86.61% | 87.14% | 480 |
+| PARCEL | 0.7 | TEST | Joint | 83.25% | 87.56% | 83.25% | 87.56% | 87.32% | 486 |
+| ECtHR-NPD | 0.7 | DEV | Sequential | 399,720.00 | 7,940.56 | 11,402.82 | 9,521.56 | 10,150.08 | 512 |
+| ECtHR-NPD | 0.7 | TEST | Sequential | 10,068.11 | 9,662.29 | 16,014.52 | 13,798.94 | 13,063.86 | 511 |
+| ECtHR-NPD | 0.7 | DEV | Joint | 399,720.00 | 7,940.56 | 8,454.77 | 7,845.24 | 7,934.06 | 512 |
+| ECtHR-NPD | 0.7 | TEST | Joint | 10,068.11 | 9,662.29 | 10,508.24 | 9,897.35 | 10,580.70 | 512 |
+
+PARCEL had 1 invalid first TEST response at 0.1 and 32 at 0.7. The sequential judge improved over the matched baseline at both temperatures. The highest observed TEST macro F1 was 93.78% with greedy sequential GEPA.
+
+ECtHR-NPD had the lowest observed TEST MAE with the paper prompt and median of four at 0.7 (€9,662.29). The greedy median performed best on DEV. At 0.7, one valid first DEV response predicted €200 million for a €1,000 award. The reported €399,720 MAE includes that prediction. Joint search at 0.1 retained all original instructions. These are single runs and TEST scores did not guide prompt selection.
+
 ## Phi-4 Mini sequential experiments
 
 Validated saved-prompt DEV/TEST readouts. Fresh GEPA optimization has not been independently reproduced. Joint optimization remains available through config.
