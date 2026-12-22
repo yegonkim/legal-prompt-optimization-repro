@@ -55,6 +55,36 @@ class FakeEndpoint:
 
 
 class PerCaseProtocol(unittest.TestCase):
+    def test_joint_generic_and_aware(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg = load(REFERENCE)
+            cfg["mode"] = "joint"
+            cfg["data"]["expected_counts"] = dict.fromkeys(("fit", "select", "dev", "test"))
+            cfg["gepa"]["joint"]["max_proposals"] = 2
+            path = root / "joint.yaml"
+            path.write_text(yaml.safe_dump(cfg))
+            data = root / "toy.jsonl"
+            rows = [json.loads(line) for line in Path("examples/toy.jsonl").read_text().splitlines()]
+            for row in rows:
+                if row["split"] == "fit":
+                    row["reference_feedback"] = "FIT only"
+            data.write_text("\n".join(map(json.dumps, rows)))
+            args = ["--config", str(path), "--data", str(data)]
+            for aware in (False, True):
+                FakeEndpoint.reflections = []
+                out = root / str(aware)
+                flags = ["--system-aware"] if aware else []
+                winner = main(["optimize", *args, "--out", str(out), *flags], backend_factory=FakeEndpoint)
+                self.assertEqual(set(winner["program"]), {"persona0", "persona1", "persona2", "persona3", "aggregator"})
+                prompt = FakeEndpoint.reflections[0][1]
+                self.assertEqual("Revise actor 1" in prompt, aware)
+                self.assertIn("Aggregator output", prompt)
+                result = main(["evaluate", *args, "--split", "dev", "--winner", str(out / "winner.json"),
+                               "--out", str(out / "dev")], backend_factory=FakeEndpoint)
+                self.assertEqual(result["judge"]["n"], 4 * result["n"])
+                self.assertEqual(result["optimized_response"]["pass1"]["n"], 16 * result["n"])
+
     def test_effective_reference_settings(self):
         config = load(REFERENCE)
         self.assertEqual(config["gepa"]["judge"]["reflection_batch_size"], 16)

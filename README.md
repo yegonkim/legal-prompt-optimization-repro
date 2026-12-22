@@ -85,11 +85,11 @@ The same YAML controls optimization and evaluation. GEPA uses FIT for reflection
 
 Optimization and evaluation automatically check server health, vLLM API compatibility, model names, context capacity and tokenization before generation. The separate `legal-prompts preflight --config CONFIG.yaml` command is an optional diagnostic; it does not test generation or answer-forcing support.
 
-`mode: sequential` optimizes a response prompt, generates fixed four-response FIT/SELECT banks, then optimizes a judge. Use `mode: joint` with `protocol: cohort_v1` to optimize four response instructions and one judge together; [`parcel_joint.yaml`](configs/pipeline/parcel_joint.yaml) is an example. Judge-only mode requires `--response PATH/TO/RESPONSE_WINNER.json`.
+`mode: sequential` optimizes a response prompt, generates fixed four-response FIT/SELECT banks, then optimizes a judge. Use `mode: joint` with either protocol to optimize four response instructions and one judge together; [`parcel_joint.yaml`](configs/pipeline/parcel_joint.yaml) is an example. Judge-only mode requires `--response PATH/TO/RESPONSE_WINNER.json`.
 
 The two scoring protocols are explicit:
 
-- `legal_gepa_v1`: per-case accuracy/Pareto, compact JSON grammar, generator prefix retained by the judge, and16 evaluation draws grouped into four trials of four. The LEDGAR profile uses response seed42/batch3/24 proposals, judge seed43/batch16/64 proposals, sampled1024-token actors and greedy512-token judges. Answer forcing is disabled.
+- `legal_gepa_v1`: per-case accuracy/Pareto, compact JSON grammar, response prefix retained by the sequential judge, and 16 evaluation draws grouped into four trials of four. The LEDGAR profile uses response seed42/batch3/24 proposals, judge seed43/batch16/64 proposals, sampled1024-token actors and greedy512-token judges. Answer forcing is disabled.
 - `cohort_v1`: cohort macro-F1 or MAE, one response per problem for response optimization, and four draws for evaluation. The NPD/PARCEL profiles use sampled1024-token actors/judges and sampled128-token answer forcing.
 
 See [the configuration reference](docs/configuration.md) for all settings and budget accounting.
@@ -136,3 +136,7 @@ python scripts/check_public_tree.py
 ```
 
 Tests cover GEPA orchestration, mock endpoints, caching, answer forcing, split isolation, dataset recipes and suite commands. Model weights, other dataset text, raw predictions, run logs and generated audit metadata stay outside Git. The [PARCEL opinion bundle](docs/datasets.md#parcel) is included for offline use. The code is unlicensed; dataset and model terms are separate.
+
+### Joint GEPA proposal comparison
+
+See [results and reproduction commands](RESULTS.md#joint-gepa-proposal-comparison) for the generic and system-aware proposer experiments. With a joint YAML, `legal-prompts optimize --system-aware` gives Gemma role-specific instructions. The default uses GEPA's generic proposal template.

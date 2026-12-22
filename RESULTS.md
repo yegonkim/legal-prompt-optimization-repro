@@ -61,6 +61,45 @@ PARCEL had 1 invalid first TEST response at 0.1 and 32 at 0.7. The sequential ju
 
 ECtHR-NPD had the lowest observed TEST MAE with the paper prompt and median of four at 0.7 (€9,662.29). The greedy median performed best on DEV. At 0.7, one valid first DEV response predicted €200 million for a €1,000 award. The reported €399,720 MAE includes that prediction. Joint search at 0.1 retained all original instructions. These are single runs and TEST scores did not guide prompt selection.
 
+## Joint GEPA proposal comparison
+
+Both variants changed one instruction per proposal and selected programs by final judge performance on SELECT. The system-aware [templates](legal_prompt_optimization/pipeline/reflection.py) identify the component, describe the four actors and judge, specify the score, and ask for complementary evidence or better adjudication. They also change the wording around generalization. This tests the combined prompt change. Each search used 24 proposals. All scores below are final judge scores.
+
+| Student | Dataset | Actor temp | Generic DEV | Aware DEV | Generic TEST | Aware TEST |
+|---|---|---:|---:|---:|---:|---:|
+| Phi | BarExamQA | 0.7 | 52.24% | 49.19% | 37.29% | 38.14% |
+| Phi | CaseHOLD | 0.7 | 62.30% | 61.76% | 58.01% | 58.98% |
+| Phi | ECtHR-NPD | 0.7 | €19,701.62 | €14,123.36 | €12,218.67 | €10,362.73 |
+| Phi | LAR-ECHR | 0.7 | 45.15% | 45.15% | 47.67% | 47.67% |
+| Phi | LEDGAR | 0.7 | 56.88% | 55.91% | 55.08% | 51.71% |
+| Phi | LEXam | 0.7 | 22.31% | 20.31% | 22.22% | 21.83% |
+| Phi | PARCEL | 0.7 | 51.30% | 46.22% | 50.48% | 48.67% |
+| Phi | SARA | 0.7 | 67.50% | 59.50% | 59.50% | 65.50% |
+| Qwen | ECtHR-NPD | 0 | €8,632.40 | €8,538.07 | €9,772.70 | €10,094.96 |
+| Qwen | ECtHR-NPD | 0.1 | €8,066.03 | €8,012.21 | €10,485.20 | €10,357.95 |
+| Qwen | ECtHR-NPD | 0.7 | €7,934.06 | €8,810.82 | €10,580.70 | €10,114.39 |
+| Qwen | PARCEL | 0 | 92.08% | 91.95% | 91.96% | 91.33% |
+| Qwen | PARCEL | 0.1 | 90.58% | 91.98% | 91.14% | 91.01% |
+| Qwen | PARCEL | 0.7 | 87.14% | 85.08% | 87.32% | 83.14% |
+
+ECtHR-NPD uses MAE on valid awards (lower is better). PARCEL uses macro F1. Other datasets report accuracy. The [full metrics](results/joint-reflection/metrics.json) include coverage, matched baselines, selected components and SELECT scores.
+
+System-aware prompts improved 4 of 14 DEV comparisons and 6 of 14 TEST comparisons. LAR-ECHR tied on both splits. Phi on ECtHR-NPD and Qwen on ECtHR-NPD at 0.1 improved on both splits. Phi on BarExamQA and CaseHOLD won on TEST by retaining the original five prompts. Each setting has one search per variant. Temperatures reuse the same cases, so the comparisons are descriptive and correlated.
+
+**Phi-4 Mini.** Both variants ran fresh on each of the eight prepared datasets using the [experiment profiles](configs/experiments). The six accuracy tasks use per-case feedback, sampled actors, greedy judges and four groups of four draws. Their feedback already includes the current program and final correctness in both variants. ECtHR-NPD and PARCEL use cohort feedback, one group of four and a sampled judge. Each pair shares exact cached inference requests within a stage. The runner sets both context limits to 65,536, concurrency to 16 and the runtime ceiling to 48 hours. Prior sequential scores used a different protocol.
+
+From the activated environment, run `STUDENT=phi scripts/serve_paper_gepa.sh 0` in a separate terminal. After [downloading the inputs](docs/datasets.md), run the following commands. GPU 1 uses the same launcher with argument 1 and runner option `--gpu 1`.
+
+```bash
+mkdir -p runs/phi-joint
+for name in ledgar casehold lar_echr sara_entailment barexamqa_closed_book lexam parcel ecthr_npd; do
+  legal-prompts prepare --dataset "$name" --out "runs/phi-joint/$name.jsonl"
+  python scripts/run_phi_joint.py "$name" --gpu 0
+done
+```
+
+**Qwen3.5-4B.** The generic controls are the earlier joint runs with separate GPUs. New searches used one GPU per model pair, smaller context and concurrency limits, and the same prepared splits, decoding, budget and shared evaluation cache. Hardware and batching differences may affect results. PARCEL opinions can cross splits. Follow the [Qwen guide](docs/qwen-gepa.md) and add `--system-aware` to the joint optimize, dev and test commands. Results go under `joint-aware/`. The original joint runs remain under `joint/`.
+
 ## Phi-4 Mini sequential experiments
 
 Validated saved-prompt DEV/TEST readouts. Fresh GEPA optimization has not been independently reproduced. Joint optimization remains available through config.

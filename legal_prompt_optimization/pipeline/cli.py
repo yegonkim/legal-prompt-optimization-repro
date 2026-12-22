@@ -82,6 +82,7 @@ def main(argv=None, backend_factory=None):
             p.add_argument("--out", type=Path, required=True)
             p.add_argument("--resume", action="store_true")
         if name == "optimize":
+            p.add_argument("--system-aware", action="store_true", help="Use role-specific joint proposals")
             p.add_argument(
                 "--response",
                 type=Path,
@@ -174,6 +175,17 @@ def main(argv=None, backend_factory=None):
         }
         print(json.dumps(result))
         return result
+    if args.command == "optimize" and args.system_aware:
+        from .reflection import joint_templates
+
+        if config["mode"] != "joint":
+            raise ValueError("--system-aware requires joint mode")
+        name = config["task"]["metric"]
+        if name == "auto":
+            name = {"classification": "macro_f1", "probability": "brier"}.get(task.kind, "mae")
+        config["gepa"]["joint"]["reflection_templates"] = joint_templates(
+            name, per_case=config["protocol"] == "legal_gepa_v1"
+        )
     plan = {
         "version": 1,
         "operation": args.command,

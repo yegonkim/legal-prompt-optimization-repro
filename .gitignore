@@ -67,3 +67,7 @@ runs/
 !/scripts/serve_paper_gepa.sh
 !/results/qwen3.5-4b/gepa/sampled/
 !/results/qwen3.5-4b/gepa/sampled/metrics.json
+!/scripts/run_phi_joint.py
+!/results/joint-reflection/
+/results/joint-reflection/*
+!/results/joint-reflection/metrics.json

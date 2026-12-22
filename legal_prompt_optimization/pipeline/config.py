@@ -282,10 +282,6 @@ def validate(c):
             "pass1_draw": 0,
             "pass1_mode": "mean_draws",
         }
-        if c["mode"] == "joint":
-            raise ValueError(
-                "legal_gepa_v1 supports response, judge or sequential modes"
-            )
         if c["task"]["metric"] != "accuracy":
             raise ValueError("legal_gepa_v1 requires per-case accuracy")
         if c["generation"]["answer_forcing"]["enabled"]:
@@ -299,7 +295,7 @@ def validate(c):
         if any(
             c["gepa"][k]["candidate_selection"] != "pareto"
             or c["gepa"][k]["module_selector"] != "round_robin"
-            for k in ["response", "judge"]
+            for k in ["response", "judge", "joint"]
         ):
             raise ValueError("Reference GEPA uses Pareto/round_robin")
     if e != expected:

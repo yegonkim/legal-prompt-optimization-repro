@@ -73,6 +73,7 @@ def main():
             and name not in {
                 "results/qwen3.5-4b/metrics.json",
                 "results/qwen3.5-4b/gepa/metrics.json",
+                "results/joint-reflection/metrics.json",
                 "results/qwen3.5-4b/gepa/sampled/metrics.json",
             }
             and (len(p.parts) < 2 or p.parts[1] != "sequential")

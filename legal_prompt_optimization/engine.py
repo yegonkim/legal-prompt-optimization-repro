@@ -108,7 +108,7 @@ def optimize(config,parts,backend,out,generator=None,adapter_class=Adapter):
         parts=frozen_bank(adapter,parts,generator)
     adapter.fit_ids={r['record_id'] for r in parts['fit']};select=parts['select']
     if adapter.fit_ids&{r['record_id'] for r in select}:raise ValueError('FIT and SELECT IDs overlap')
-    if config['mode']=='joint':seed={**{k:config.get('ordinary_instruction',ORDINARY) for k in ACTORS},'aggregator':NEUTRAL_JUDGE}
+    if config['mode']=='joint':seed={**{k:config.get('ordinary_instruction',ORDINARY) for k in ACTORS},'aggregator':config.get('judge_instruction',NEUTRAL_JUDGE)}
     else:seed={'instruction':config.get('seed_instruction',JUDGE_SEED if config['mode']=='judge' else ORDINARY)}
     def stop(_):
         reserve=(5*(len(select)+6) if config['mode']=='joint' else len(select)+2*config['reflection_minibatch_size'])
@@ -117,6 +117,7 @@ def optimize(config,parts,backend,out,generator=None,adapter_class=Adapter):
     metric_cap=config['student_call_cap']-(adapter.calls if config['mode']=='judge' else 0)
     metric_cap=min(metric_cap,config.get('max_metric_calls',metric_cap))
     result=gepa.optimize(seed_candidate=seed,trainset=parts['fit'],valset=select,adapter=adapter,reflection_lm=adapter.reflect,
+        reflection_prompt_template=config.get('reflection_templates'),
         candidate_selection_strategy='pareto',module_selector=config.get('module_selector','round_robin'),
         reflection_minibatch_size=config['reflection_minibatch_size'],max_metric_calls=metric_cap,stop_callbacks=stop,
         use_merge=False,seed=config['seed'],run_dir=str(Path(out)/'gepa'),raise_on_exception=True)
@@ -149,7 +150,7 @@ def baseline_table_text(metrics):
 
 def readout(config,parts,backend,out,winner,generator=None,baselines=False,adapter_class=Adapter):
     joint=config['mode']=='joint'
-    if joint and baselines:raise ValueError('--baselines applies to response + judge evaluation')
+
     alias=baselines and generator==config.get('ordinary_instruction',ORDINARY)
     cap=sum(map(len,parts.values()))*(36 if baselines and not alias else 20)
     a=adapter_class(config,backend,out,mode='joint' if joint else 'response',call_cap=cap);a.phase='readout';metrics={}
@@ -160,7 +161,13 @@ def readout(config,parts,backend,out,winner,generator=None,baselines=False,adapt
         return a.generate(requests)
     for split,data in parts.items():
         ordinary=None
-        if joint:judges,traces=a.program(data,winner,range(4))
+        if joint:
+            if baselines:
+                requests=[a.request(row,k,config.get('ordinary_instruction',ORDINARY),t)
+                          for row in data for t in range(4) for k in ACTORS]
+                for req in requests:req['condition']='ordinary'
+                ordinary=a.generate(requests)
+            judges,traces=a.program(data,winner,range(4))
         else:
             if not generator:raise ValueError('Sequential readout requires generator and judge winners')
             if baselines:ordinary=actor_bank(data,config.get('ordinary_instruction',ORDINARY),'ordinary')

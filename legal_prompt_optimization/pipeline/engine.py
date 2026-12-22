@@ -351,6 +351,7 @@ def _optimize_stage(backend, fit, select, task, seed_program, config, stage, out
         valset=[{"split": "select", "rows": select}],
         adapter=adapter,
         reflection_lm=adapter.reflect,
+        reflection_prompt_template=settings.get("reflection_templates"),
         reflection_minibatch_size=1,
         candidate_selection_strategy=settings["candidate_selection"],
         module_selector=settings["module_selector"],

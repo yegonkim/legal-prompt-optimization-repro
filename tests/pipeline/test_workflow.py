@@ -193,5 +193,18 @@ class Workflow(unittest.TestCase):
         )
 
 
+class CacheConcurrency(unittest.TestCase):
+    def test_concurrent_writers_share_destination(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from legal_prompt_optimization.pipeline.io import read, write
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "record.json"
+            with ThreadPoolExecutor(max_workers=8) as executor:
+                list(executor.map(lambda i: write(path, {"value": i}), range(64)))
+            self.assertIn(read(path)["value"], range(64))
+            self.assertEqual(list(path.parent.iterdir()), [path])
+
+
 if __name__ == "__main__":
     unittest.main()

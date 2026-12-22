@@ -6,6 +6,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from legal_prompt_optimization.pipeline.reflection import joint_templates
 from legal_prompt_optimization.pipeline.backend import Backend
 from legal_prompt_optimization.pipeline.config import load
 from legal_prompt_optimization.pipeline.engine import (
@@ -122,6 +123,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("name", choices=["parcel", "ecthr_npd"])
     parser.add_argument("stage", choices=["optimize", "baseline", "dev", "test"])
+    parser.add_argument("--system-aware", action="store_true", help="Use role-specific joint proposals")
     parser.add_argument("--temperature", type=float, choices=[0, 0.1, 0.7], default=0)
     parser.add_argument("--gpu", choices=["0", "1", "split"],
                         help="Select the local server pair (default GPU 0) or original split servers")
@@ -133,10 +135,16 @@ def main():
     root = args.root / f"temp-{args.temperature:g}" if args.temperature else args.root
     shared = root / name
     out = shared / "joint" if args.mode == "joint" else shared
+    if args.system_aware:
+        if args.mode != "joint":
+            parser.error("--system-aware requires --mode joint")
+        out = shared / "joint-aware"
     source = args.root / (name + ".jsonl")
     groups = dataset(source)
     config = load(Path("configs/experiments") / (name + ".yaml"))
     config["mode"] = args.mode
+    if args.system_aware:
+        config["gepa"]["joint"]["reflection_templates"] = joint_templates(config["task"]["metric"])
     validate_contract(groups, config["data"])
     task = task_for(groups)
     system, template, schema = paper_prompt(name, args.cache_dir)

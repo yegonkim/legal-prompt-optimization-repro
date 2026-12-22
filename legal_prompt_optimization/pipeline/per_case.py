@@ -16,10 +16,8 @@ class EndpointAdapter(row_engine.Adapter):
             stream.write(dumps(value) + "\n")
 
     def generate(self, requests, cache=False):
-        if cache:
-            raise ValueError(
-                "Reference sequential protocol does not use joint cache scheduling"
-            )
+        # Backend.generate caches exact endpoint requests. Count logical calls
+        # for identical search budgets across the two reflection strategies.
         if self.calls + len(requests) > self.call_cap:
             raise row_engine.BudgetExceeded("Reference student-call cap")
         if time.monotonic() >= getattr(self.backend, "deadline", float("inf")):
@@ -57,11 +55,11 @@ class EndpointAdapter(row_engine.Adapter):
                     stage=req["stage"],
                     instruction=req["instruction"],
                     seed=req["seed"],
-                    joint=False,
+                    joint=req["joint"],
                     sampled=req["sampled"],
                     cap=req["cap"],
                     phase=self.phase,
-                    condition=req.get("condition"),
+                    condition=req.get("condition", "judge" if judge else "optimized"),
                     text=output["text"],
                     finish_reason=output["finish_reason"],
                     output_index=output.get("output_index", 0),
@@ -98,6 +96,8 @@ def stage_config(config, stage):
     settings = config["gepa"][stage]
     return {
         "mode": stage,
+        "reflection_templates": settings.get("reflection_templates"),
+        "judge_instruction": config["prompts"]["judge"],
         "actor_max_tokens": config["generation"]["response"]["max_tokens"],
         "judge_max_tokens": config["generation"]["judge"]["max_tokens"],
         "ordinary_instruction": config["prompts"]["response"],
@@ -130,6 +130,8 @@ def optimize(backend, groups, task, config, out, response_program=None):
     for stage in ["response", "judge"] if mode == "sequential" else [mode]:
         dest = out / stage
         if (dest / "winner.json").exists():
+            if stage == "joint":
+                return read(dest / "winner.json")["best_candidate"]
             program[stage] = read(dest / "winner.json")["best_candidate"]["instruction"]
             continue
         if stage == "judge" and "response" not in program:
@@ -140,7 +142,7 @@ def optimize(backend, groups, task, config, out, response_program=None):
             if stage == "judge"
             else 0
         )
-        if cfg["student_call_cap"] < bank_calls + len(groups["select"]):
+        if cfg["student_call_cap"] < bank_calls + (5 if stage == "joint" else 1) * len(groups["select"]):
             raise ValueError(
                 "Stage budget cannot cover the four-response bank plus seed SELECT evaluation"
             )
@@ -162,25 +164,28 @@ def optimize(backend, groups, task, config, out, response_program=None):
             if deadline is not None:
                 backend.deadline = deadline
         write(dest / "winner.json", result)
+        if stage == "joint":
+            return result["best_candidate"]
         program[stage] = result["best_candidate"]["instruction"]
     return program
 
 
 def evaluate(backend, rows, task, config, program, out):
     out = Path(out)
+    joint = "persona0" in program
     cached = out / "per-case-readout.json"
     if cached.exists():
         raw = read(cached)
     else:
         directory = attempt(out / "readout")
-        cfg = stage_config(config, "judge")
+        cfg = stage_config(config, "joint" if joint else "judge")
         raw = row_engine.readout(
             cfg,
             {"evaluation": rows},
             backend,
             directory,
-            {"instruction": program.get("judge", config["prompts"]["judge"])},
-            generator=program["response"],
+            program if joint else {"instruction": program.get("judge", config["prompts"]["judge"])},
+            generator=program.get("response"),
             baselines=True,
             adapter_class=EndpointAdapter,
         )
@@ -249,8 +254,9 @@ def evaluate(backend, rows, task, config, program, out):
         "baseline": bank("ordinary"),
         "optimized_response": bank("optimized"),
         "judge": {**scores(judged), "forcing_attempts": 0, "forcing_recoveries": 0},
-        "judge_optimized": "judge" in program,
-        "response_changed": program["response"] != config["prompts"]["response"],
+        "judge_optimized": program["aggregator"] != config["prompts"]["judge"] if joint else "judge" in program,
+        "response_changed": any(program[k] != config["prompts"]["response"] for k in row_engine.ACTORS)
+        if joint else program["response"] != config["prompts"]["response"],
         "protocol": "legal_gepa_v1",
         "pass1_definition": "Mean correctness over all sixteen sampled responses per problem",
         "aggregation_definition": "Mean correctness over four groups of four; no vote16",
