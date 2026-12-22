@@ -51,11 +51,14 @@ class FakeEndpoint:
     def reflect(self, prompt, *, call_number=None):
         assert "test0" not in prompt and "dev0" not in prompt
         self.reflections.append((call_number, prompt))
+        if prompt.startswith("Revise all five"):
+            current = json.loads(prompt.split("Current program:\n")[1].split("\n\nTraining feedback:")[0])
+            return json.dumps({key: f"{key} improved reusable instruction" for key in current})
         return "```improved reusable instruction```"
 
 
 class PerCaseProtocol(unittest.TestCase):
-    def test_joint_generic_and_aware(self):
+    def test_joint_generic_aware_and_all(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             cfg = load(REFERENCE)
@@ -71,12 +74,20 @@ class PerCaseProtocol(unittest.TestCase):
                     row["reference_feedback"] = "FIT only"
             data.write_text("\n".join(map(json.dumps, rows)))
             args = ["--config", str(path), "--data", str(data)]
-            for aware in (False, True):
+            for variant in ("generic", "aware", "all", "coordinated"):
+                aware = variant == "aware"
+                if variant in ("all", "coordinated"):
+                    cfg["gepa"]["joint"].update(module_selector=variant, max_proposals=5 if variant == "all" else 1)
+                    path.write_text(yaml.safe_dump(cfg))
                 FakeEndpoint.reflections = []
-                out = root / str(aware)
+                out = root / variant
                 flags = ["--system-aware"] if aware else []
                 winner = main(["optimize", *args, "--out", str(out), *flags], backend_factory=FakeEndpoint)
                 self.assertEqual(set(winner["program"]), {"persona0", "persona1", "persona2", "persona3", "aggregator"})
+                if variant in ("all", "coordinated"):
+                    self.assertEqual(len(FakeEndpoint.reflections), 5 if variant == "all" else 1)
+                    log = out / "joint/attempt-0/reflection_examples.jsonl"
+                    self.assertEqual(set(json.loads(log.read_text())["components"]), set(winner["program"]))
                 prompt = FakeEndpoint.reflections[0][1]
                 self.assertEqual("Revise actor 1" in prompt, aware)
                 self.assertIn("Aggregator output", prompt)
@@ -199,6 +210,28 @@ class PerCaseProtocol(unittest.TestCase):
             self.assertEqual(report["baseline"]["pass1"]["accuracy"], 0.5)
             self.assertEqual(report["optimized_response"]["pass1"]["accuracy"], 1)
             self.assertFalse(report["gpu_score_reproduction_validated"])
+
+    def test_unseeded_proposals_are_independent_and_replayable(self):
+        from legal_prompt_optimization.simple_backend import SimpleBackend
+
+        cfg = load(Path("configs/experiments/parcel.yaml"))
+        cfg["mode"] = "joint"
+        cfg["gepa"]["joint"].update(module_selector="all", max_proposals=25)
+        cfg["models"]["student"]["tokenizer"] = None
+        def output(text, reason="stop"):
+            return {"choices": [{"finish_reason": reason, "message": {"content": text}}]}
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(
+            SimpleBackend, "_request", side_effect=[output("first"), output("bad", "length"), output("second")]
+        ) as request:
+            backend = Backend(cfg, tmp)
+            backend._count = lambda *a, **k: 100
+            self.assertEqual(backend.reflect("same", call_number=1), "first")
+            with self.assertRaises(ValueError):
+                backend.reflect("same", call_number=2)
+            self.assertEqual(backend.reflect("same", call_number=2), "second")
+            self.assertEqual(backend.reflect("same", call_number=1), "first")
+            self.assertEqual(request.call_count, 3)
 
     def test_reference_contract_rejects_wrong_cohort_before_generation(self):
         from legal_prompt_optimization.pipeline.io import dataset, validate_contract

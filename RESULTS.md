@@ -1,5 +1,75 @@
 # Experiment results
 
+## Selected prompts
+
+The files below store the selected instructions verbatim, including any components that retained their initial wording. Joint files use the same model, dataset and temperature keys as their metrics. Each `program` contains the final instructions. The `changed` list identifies the components that differ from the starting program. The runners add fixed formatting and case data at inference time.
+
+| Experiment | Prompt files |
+|---|---|
+| Phi-4 Mini sequential | [Eight datasets](results/sequential/catalog.json), each with a `prompts.json` under [results/sequential](results/sequential). Starting instructions are in the [YAML profiles](configs/experiments). |
+| Qwen3.5-4B paper baselines | [System instructions, user templates, schema, sources and initial GEPA judge](results/qwen3.5-4b/prompts.json) |
+| Qwen3.5-4B sequential | [Six selected programs](results/qwen3.5-4b/gepa/prompts.json) |
+| Generic and system-aware round-robin joint | [28 selected programs](results/joint-reflection/prompts.json) |
+| Simultaneous and coordinated joint | [28 selected programs](results/simultaneous/prompts.json) |
+
+## Simultaneous joint GEPA
+
+Each comparison starts from four copies of the original response instruction and the initial judge. GEPA uses FIT for feedback and selects the program on SELECT. The table reports the final judge on DEV and TEST. ECtHR-NPD uses MAE in euros (lower is better), PARCEL uses macro F1, and the other tasks use accuracy.
+
+| Method | Gemma revisions | Programs proposed |
+|---|---|---:|
+| Round-robin | 24 calls, one component each, using the previous generic joint runs | 24 |
+| All | Five separate calls per round using GEPA's generic instructions, with all revisions evaluated together | 5 |
+| Coordinated | One call per round using the whole program, feedback and a five-field JSON schema | 24 |
+
+The budget counts reflection calls, including requests that can be satisfied by a matching cache entry. All uses 25 calls and coordinated uses 24. A coordinated call can produce five revisions. The methods differ in proposal content, search depth, token cost and student evaluations. The counts below are descriptive results from one search per setting. Temperatures share the same cases.
+
+| Model | Dataset | Actor temp | Round-robin DEV | All DEV | Coordinated DEV | Round-robin TEST | All TEST | Coordinated TEST |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Phi | BarExamQA | 0.7 | 52.24% | 49.19% | 52.24% | 37.29% | 38.14% | 36.02% |
+| Phi | CaseHOLD | 0.7 | 62.30% | 61.76% | 61.76% | 58.01% | 58.98% | 58.98% |
+| Phi | ECtHR-NPD | 0.7 | €19,701.62 | €12,163.53 | €10,918.17 | €12,218.67 | €9,081.66 | €9,729.83 |
+| Phi | LAR-ECHR | 0.7 | 45.15% | 45.15% | 47.96% | 47.67% | 47.67% | 45.83% |
+| Phi | LEDGAR | 0.7 | 56.88% | 54.10% | 54.10% | 55.08% | 51.56% | 51.56% |
+| Phi | LEXam | 0.7 | 22.31% | 23.19% | 24.85% | 22.22% | 24.95% | 25.29% |
+| Phi | PARCEL | 0.7 | 51.30% | 65.52% | 48.52% | 50.48% | 63.44% | 53.07% |
+| Phi | SARA | 0.7 | 67.50% | 62.50% | 68.50% | 59.50% | 63.00% | 64.00% |
+| Qwen | ECtHR-NPD | 0 | €8,632.40 | €8,627.21 | €8,362.38 | €9,772.70 | €10,369.38 | €9,973.48 |
+| Qwen | ECtHR-NPD | 0.1 | €8,066.03 | €8,197.73 | €9,610.14 | €10,485.20 | €10,089.69 | €9,709.41 |
+| Qwen | ECtHR-NPD | 0.7 | €7,934.06 | €7,879.45 | €15,479.05 | €10,580.70 | €9,224.55 | €9,669.02 |
+| Qwen | PARCEL | 0 | 92.08% | 91.95% | 89.86% | 91.96% | 91.33% | 88.49% |
+| Qwen | PARCEL | 0.1 | 90.58% | 92.24% | 92.24% | 91.14% | 90.84% | 90.84% |
+| Qwen | PARCEL | 0.7 | 87.14% | 84.60% | 85.08% | 87.32% | 82.85% | 83.14% |
+
+Against generic round-robin, All won 8 TEST comparisons, lost 5 and tied 1. Coordinated won 7 and lost 7. Each method won 6 DEV comparisons, lost 7 and tied 1. All retained the complete starting program in 6 settings and coordinated retained it in 4. The BarExamQA and CaseHOLD TEST gains for All came from retaining the starting program.
+
+Both methods improved Phi on ECtHR-NPD and LEXam across DEV and TEST. All improved Phi on PARCEL by 12.97 percentage points on TEST. Neither method improved Qwen on PARCEL on TEST. All ECtHR-NPD TEST judge predictions were valid. The [metrics](results/simultaneous/metrics.json) include baseline scores, coverage, selection scores and prompt changes.
+
+### Reproduce the comparison
+
+Follow the [Phi joint setup](#joint-gepa-proposal-comparison) or [Qwen guide](docs/qwen-gepa.md). Use the corresponding launcher and prepared JSONL inputs. Run each flag separately. The examples use GPU 0. For a second pair, pass `--gpu 1` to the matching experiment. Phi outputs are under `<dataset>/all` and `<dataset>/coordinated`. Qwen uses `joint-all` and `joint-coordinated`.
+
+```bash
+# Phi-4 Mini with STUDENT=phi
+for name in ledgar casehold lar_echr sara_entailment barexamqa_closed_book lexam parcel ecthr_npd; do
+  python scripts/run_phi_joint.py "$name" --simultaneous
+  python scripts/run_phi_joint.py "$name" --coordinated
+done
+
+# Qwen3.5-4B with the Qwen launcher
+for name in parcel ecthr_npd; do
+  for temp in 0 0.1 0.7; do
+    for method in --simultaneous --coordinated; do
+      for stage in optimize dev test; do
+        python scripts/run_paper_gepa.py "$name" "$stage" --mode joint --temperature "$temp" "$method"
+      done
+    done
+  done
+done
+```
+
+Both new methods used one GPU per student and proposer pair. Qwen's earlier generic controls used separate GPUs. Identical student requests can reuse cached responses. Batching can affect generation. The initial Qwen All runs were discarded after detecting duplicate proposer cache entries. Each revision now has its own cache slot. A truncated Gemma response interrupted the coordinated Qwen PARCEL 0.7 comparison. The reported replacement search completed all 24 proposals. No incomplete search contributes to the table.
+
 ## Qwen3.5-4B paper baselines
 
 | Dataset | Evaluation set | Prompt | Primary score | Valid responses |

@@ -251,7 +251,9 @@ def validate(c):
             integer(g[k], stage + "." + k)
         if g["candidate_selection"] not in ["pareto", "current_best"]:
             raise ValueError("Unsupported GEPA candidate_selection")
-        if g["module_selector"] not in ["round_robin", "all"]:
+        if g["module_selector"] not in ["round_robin", "all"] and not (
+            stage == "joint" and g["module_selector"] == "coordinated"
+        ):
             raise ValueError("Unsupported GEPA module_selector")
         if type(g["use_merge"]) is not bool:
             raise ValueError("use_merge must be boolean")
@@ -263,7 +265,7 @@ def validate(c):
             and g["max_proposals"] % 5
         ):
             raise ValueError(
-                "Joint all-component proposal budget must be divisible by5"
+                "Joint all-component proposal budget must be divisible by 5"
             )
     e = c["evaluation"]
     if c["protocol"] == "cohort_v1":
@@ -294,10 +296,10 @@ def validate(c):
             raise ValueError("Reference proposer requires explicit seed_offset")
         if any(
             c["gepa"][k]["candidate_selection"] != "pareto"
-            or c["gepa"][k]["module_selector"] != "round_robin"
+            or (k != "joint" and c["gepa"][k]["module_selector"] != "round_robin")
             for k in ["response", "judge", "joint"]
         ):
-            raise ValueError("Reference GEPA uses Pareto/round_robin")
+            raise ValueError("Reference GEPA uses Pareto and single-component stages use round_robin")
     if e != expected:
         raise ValueError(f"{c['protocol']} requires evaluation settings {expected}")
     for k in ["concurrency", "timeout_seconds", "max_physical_calls", "max_seconds"]:

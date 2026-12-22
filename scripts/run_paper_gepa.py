@@ -130,11 +130,19 @@ def main():
     parser.add_argument("--mode", choices=["sequential", "joint"], default="sequential")
     parser.add_argument("--cache-dir", type=Path, default=Path(".source-cache"))
     parser.add_argument("--root", type=Path, default=Path("runs/paper-gepa"))
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--coordinated", action="store_true", help="One complete program per proposal")
+    group.add_argument("--simultaneous", action="store_true",
+                        help="Joint GEPA with five all-component rounds (25 revisions)")
     args = parser.parse_args()
     name = args.name
     root = args.root / f"temp-{args.temperature:g}" if args.temperature else args.root
     shared = root / name
     out = shared / "joint" if args.mode == "joint" else shared
+    if args.simultaneous or args.coordinated:
+        if args.mode != "joint" or args.system_aware:
+            parser.error("Choose --mode joint without --system-aware for whole-program updates")
+        out = shared / ("joint-coordinated" if args.coordinated else "joint-all")
     if args.system_aware:
         if args.mode != "joint":
             parser.error("--system-aware requires --mode joint")
@@ -143,6 +151,10 @@ def main():
     groups = dataset(source)
     config = load(Path("configs/experiments") / (name + ".yaml"))
     config["mode"] = args.mode
+    if args.coordinated:
+        config["gepa"]["joint"]["module_selector"] = "coordinated"
+    if args.simultaneous:
+        config["gepa"]["joint"].update(module_selector="all", max_proposals=25)
     if args.system_aware:
         config["gepa"]["joint"]["reflection_templates"] = joint_templates(config["task"]["metric"])
     validate_contract(groups, config["data"])

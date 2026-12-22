@@ -133,7 +133,7 @@ class Backend(SimpleBackend):
             result[role].update(vllm_version=version, server_context_tokens=limit)
         return result
 
-    def _request(self, endpoint, path, payload=None, *, proposer=False):
+    def _request(self, endpoint, path, payload=None, *, proposer=False, proposal_slot=None):
         if path != "/v1/chat/completions":
             return super()._request(endpoint, path, payload, proposer=proposer)
         role = "proposer" if proposer else getattr(self.local, "role", "response")
@@ -186,6 +186,8 @@ class Backend(SimpleBackend):
             "model": self.config["models"]["proposer" if proposer else "student"],
             "payload": payload,
         }
+        if proposal_slot is not None:
+            identity["proposal_slot"] = proposal_slot
         identity["model"] = {
             k: v
             for k, v in identity["model"].items()
@@ -197,9 +199,12 @@ class Backend(SimpleBackend):
                 self.counts["response_cache_hits"] += 1
             return read(dest)
         response = super()._request(endpoint, path, payload, proposer=proposer)
-        write(
-            dest, response
-        )  # Raw outputs retained even if parsing subsequently fails.
+        if proposer:
+            choice = response["choices"][0]
+            if choice["finish_reason"] != "stop" or not (choice["message"].get("content") or "").strip():
+                # Keep incomplete proposals for diagnosis without replaying them on resume.
+                dest = self.cache / "incomplete" / (digest(response) + ".json")
+        write(dest, response)
         with self.count_lock:
             self.counts[role + "_requests"] += 1
             write(self.cache / "counts.json", self.counts)
@@ -378,6 +383,12 @@ class Backend(SimpleBackend):
             raise ContextLimitError(
                 "Reflection feedback exceeds proposer context; no truncation"
             )
+        extra = {}
+        if (self.config["mode"] == "joint"
+                and self.config["gepa"]["joint"]["module_selector"] == "coordinated"):
+            from .reflection import program_schema
+
+            extra["structured_outputs"] = {"json": program_schema(self.config["protocol"] == "legal_gepa_v1")}
         seed = self.config["generation"]["proposer"]["seed_offset"]
         if seed is not None and call_number is None:
             raise ValueError("Seeded reflection requires an explicit call number")
@@ -388,9 +399,11 @@ class Backend(SimpleBackend):
                 "model": self.proposer_model,
                 "messages": messages,
                 "max_tokens": self.proposer_max_tokens,
+                **extra,
                 **({"seed": seed + call_number} if seed is not None else {}),
             },
             proposer=True,
+            proposal_slot=call_number if seed is None else None,
         )
         c = response["choices"][0]
         text = c["message"].get("content")

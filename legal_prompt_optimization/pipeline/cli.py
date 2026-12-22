@@ -178,8 +178,8 @@ def main(argv=None, backend_factory=None):
     if args.command == "optimize" and args.system_aware:
         from .reflection import joint_templates
 
-        if config["mode"] != "joint":
-            raise ValueError("--system-aware requires joint mode")
+        if config["mode"] != "joint" or config["gepa"]["joint"]["module_selector"] != "round_robin":
+            raise ValueError("--system-aware requires round-robin joint mode")
         name = config["task"]["metric"]
         if name == "auto":
             name = {"classification": "macro_f1", "probability": "brier"}.get(task.kind, "mae")

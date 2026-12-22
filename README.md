@@ -139,4 +139,6 @@ Tests cover GEPA orchestration, mock endpoints, caching, answer forcing, split i
 
 ### Joint GEPA proposal comparison
 
+[Selected prompts](RESULTS.md#selected-prompts) cover the paper baselines and earlier sequential and joint runs. See [simultaneous joint GEPA](RESULTS.md#simultaneous-joint-gepa) for the five-call and single-call variants, results and reproduction commands.
+
 See [results and reproduction commands](RESULTS.md#joint-gepa-proposal-comparison) for the generic and system-aware proposer experiments. With a joint YAML, `legal-prompts optimize --system-aware` gives Gemma role-specific instructions. The default uses GEPA's generic proposal template.

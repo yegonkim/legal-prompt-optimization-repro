@@ -270,14 +270,11 @@ class Adapter(CohortAdapter):
         )
 
     def reflect(self, prompt):
-        # The reference profile passes the same explicit per-stage call number.
-        if (
-            getattr(self.backend, "config", {})
-            .get("generation", {})
-            .get("proposer", {})
-            .get("seed_offset")
-            is not None
-        ):
+        # Identical starting instructions still need independent revisions.
+        config = getattr(self.backend, "config", {})
+        separate_slots = (config.get("mode") == "joint"
+                          and config["gepa"]["joint"]["module_selector"] == "all")
+        if separate_slots or config.get("generation", {}).get("proposer", {}).get("seed_offset") is not None:
             if self.reflections >= self.budget:
                 raise RuntimeError("Reflection budget exhausted")
             self.reflections += 1
@@ -342,6 +339,14 @@ def _optimize_stage(backend, fit, select, task, seed_program, config, stage, out
         budget,
         metric_name=config["task"]["metric"],
     )
+    proposer = None
+    if settings["module_selector"] == "coordinated":
+        from .reflection import coordinated_proposer
+
+        name = config["task"]["metric"]
+        if name == "auto":
+            name = {"classification": "macro_f1", "probability": "brier"}.get(task.kind, "mae")
+        proposer = coordinated_proposer(adapter.reflect, name)
     result = gepa.optimize(
         seed_candidate=seed_program,
         trainset=[
@@ -354,7 +359,8 @@ def _optimize_stage(backend, fit, select, task, seed_program, config, stage, out
         reflection_prompt_template=settings.get("reflection_templates"),
         reflection_minibatch_size=1,
         candidate_selection_strategy=settings["candidate_selection"],
-        module_selector=settings["module_selector"],
+        module_selector="all" if proposer else settings["module_selector"],
+        custom_candidate_proposer=proposer,
         max_metric_calls=settings["max_metric_calls"],
         skip_perfect_score=False,
         use_merge=settings["use_merge"],
@@ -367,6 +373,8 @@ def _optimize_stage(backend, fit, select, task, seed_program, config, stage, out
         run_dir=str(journal.path / "gepa"),
         raise_on_exception=True,
     )
+    if proposer and proposer.completed != adapter.reflections:
+        raise RuntimeError("Coordinated reflection failed. Check the attempt log before resuming.")
     eligible = [
         i
         for i, p in enumerate(result.candidates)

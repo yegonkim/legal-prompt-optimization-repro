@@ -116,11 +116,19 @@ def optimize(config,parts,backend,out,generator=None,adapter_class=Adapter):
             or (config['mode']=='joint' and adapter.metrics+len(select)+6>config['student_call_cap']))
     metric_cap=config['student_call_cap']-(adapter.calls if config['mode']=='judge' else 0)
     metric_cap=min(metric_cap,config.get('max_metric_calls',metric_cap))
+    selector=config.get('module_selector','round_robin')
+    proposer=None
+    if selector=='coordinated':
+        from .pipeline.reflection import coordinated_proposer
+        proposer=coordinated_proposer(adapter.reflect,'accuracy')
+        selector='all'
     result=gepa.optimize(seed_candidate=seed,trainset=parts['fit'],valset=select,adapter=adapter,reflection_lm=adapter.reflect,
         reflection_prompt_template=config.get('reflection_templates'),
-        candidate_selection_strategy='pareto',module_selector=config.get('module_selector','round_robin'),
+        candidate_selection_strategy='pareto',module_selector=selector,custom_candidate_proposer=proposer,
         reflection_minibatch_size=config['reflection_minibatch_size'],max_metric_calls=metric_cap,stop_callbacks=stop,
         use_merge=False,seed=config['seed'],run_dir=str(Path(out)/'gepa'),raise_on_exception=True)
+    if proposer and proposer.completed!=adapter.reflections:
+        raise RuntimeError("Coordinated reflection failed. Check the attempt log before resuming.")
     if result.total_metric_calls!=adapter.metrics:raise RuntimeError('GEPA metric accounting mismatch')
     freeze=dict(config=config,best_candidate=result.best_candidate,candidates=result.candidates,best_idx=result.best_idx,
         val_scores=result.val_aggregate_scores,student_calls=adapter.calls,proposer_calls=adapter.reflections,
