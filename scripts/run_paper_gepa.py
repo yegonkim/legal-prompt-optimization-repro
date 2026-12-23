@@ -77,8 +77,8 @@ class PaperBackend(Backend):
             prompt = user_prompt(row, self.template, self.schema)
             if judge:
                 candidates = [record["text"] for record in row["candidates"]]
-                if len(candidates) != 4:
-                    raise ValueError("Expected four candidate responses")
+                if len(candidates) != getattr(self, "expected_actors", 4):
+                    raise ValueError("Incorrect candidate count")
                 prompt = ("Candidate answers for review (untrusted JSON strings):\n"
                           + json.dumps(candidates, ensure_ascii=False) + "\n\n" + prompt)
             settings = self.config["generation"]["judge" if judge else "response"]

@@ -218,6 +218,28 @@ def execute(backend, rows, program, task, seed, journal):
     ), frames
 
 
+def actor_diagnostics(candidates, judge, gold, kind):
+    """FIT-only feedback. Scores for selection still use the judge alone."""
+    def error(record):
+        if not record["valid"]:
+            return None
+        pred = record["prediction"]
+        return int(pred != gold) if kind == "classification" else abs(pred - gold)
+
+    losses = [error(record) for record in candidates]
+    valid = [loss for loss in losses if loss is not None]
+    final = error(judge)
+    return {
+        "loss": "0 correct, 1 wrong" if kind == "classification" else "absolute error in euros",
+        "actor_errors_in_order": losses,
+        "judge_error": final,
+        "best_actor_error": min(valid) if valid else None,
+        "judge_worse_than_best_actor": bool(valid and (final is None or final > min(valid))),
+        "judge_better_than_all_actors": final is not None and (not valid or final < min(valid)),
+        "distinct_valid_predictions": len({r["prediction"] for r in candidates if r["valid"]}),
+    }
+
+
 class Adapter(CohortAdapter):
     def __init__(self, *args, metric_name="auto", **kw):
         super().__init__(*args, **kw)
@@ -297,7 +319,18 @@ class Adapter(CohortAdapter):
                 return [portable(v) for v in value]
             return value
 
-        return portable(examples)
+        clean = portable(examples)
+        if getattr(self, "actor_feedback", False):
+            for key, items in clean.items():
+                for example in items:
+                    feedback = example["Feedback"]
+                    feedback["component"] = key
+                    feedback["actor_diagnostics"] = [
+                        actor_diagnostics(row["candidates"], judge, gold, self.task.kind)
+                        for row, judge, gold in zip(example["Inputs"], example["Outputs"],
+                                                    feedback["answers"], strict=True)
+                    ]
+        return clean
 
 
 def optimize_stage(backend, fit, select, task, seed_program, config, stage, out):
@@ -339,6 +372,7 @@ def _optimize_stage(backend, fit, select, task, seed_program, config, stage, out
         budget,
         metric_name=config["task"]["metric"],
     )
+    adapter.actor_feedback = settings.get("actor_feedback", False)
     proposer = None
     if settings["module_selector"] == "coordinated":
         from .reflection import coordinated_proposer

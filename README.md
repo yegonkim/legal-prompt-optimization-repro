@@ -1,5 +1,7 @@
 # Legal prompt optimization
 
+See the [follow-up experiments](docs/followups.md) for the ECtHR-NPD 9B runs, prompt checks, and Phi and Qwen GEPA comparisons.
+
 A config-driven pipeline for **dataset preparation → GEPA prompt optimization → evaluation**. Supply a JSONL dataset and a YAML config. vLLM is the default model-serving backend; the pipeline runner connects to its endpoints.
 
 Supports classification, numeric regression and probability prediction, with response-only, judge-only, sequential and joint optimization. Generation settings, including answer forcing, apply during both optimization and evaluation.

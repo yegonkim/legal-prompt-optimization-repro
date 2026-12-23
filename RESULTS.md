@@ -1,5 +1,65 @@
 # Experiment results
 
+## Follow-up experiments
+
+The [reproduction guide](docs/followups.md) describes the protocols. The [metrics](results/followups/metrics.json) and [selected prompts](results/followups/prompts.json) cover 43 searches. The metrics include DEV, TEST, valid counts, the previous 62-program oracle analysis, actor counts, tokens and latency. Qwen uses 9B for ECtHR and 4B for PARCEL. All Qwen runs here disable native thinking.
+
+### Phi-4 Mini on PARCEL
+
+On 512 TEST claims, the original simultaneous judge (63.44% macro F1) gained **12.97 points** over round-robin (50.48%, 95% CI +8.57 to +17.35) and **10.37 points** over coordinated (53.07%, +5.36 to +15.40). Two-sided paired permutation p-values were 0.00002 and 0.00026. Each draw swapped predictions for whole opinions, grouping by 36 citations. The intervals use paired opinion bootstrap resampling. Both use 100,000 draws and seed 42. These are exploratory, unadjusted comparisons of fixed programs. Opinion overlap across splits limits claims about unseen opinions.
+
+Voting on the same four optimized answers scored 63.55% (judge minus vote −0.11 points, CI −3.15 to +3.02, p = 0.95). The earlier sequential vote also cleared 60% at 61.51%. In the new simultaneous runs the judges averaged 65.85% across seeds 42–44. With seed 42 at least one actor was correct on 430 claims. The judge got 372 right, missing 58 opportunities and recovering none when all actors were wrong. These counts measure accuracy, a different metric from macro F1.
+
+### Full ECtHR-NPD test pool
+
+The official 2,897 cases give MAE €11,006.33 for the €3,200 training median and €11,007.78 for a fixed €3,000. The [paper](https://aclanthology.org/2026.emnlp-main.1323.pdf#page=6) reports €10,782 for static CoT with 9B. Our original prompt did not reproduce it. The largest 9B error alone was €2 million. The following MAEs use valid answers, with 2,895 valid for original 4B and 2,897 for every other run.
+
+| Prompt | 9B | 4B |
+|---|---|---|
+| Original static CoT | €12,112.82 | €11,765.61 |
+| Gravity | €11,242.09 | €11,283.93 |
+| Guided | €15,420.89 | — |
+| Restrained | €10,784.14 | €10,724.08 |
+
+Restrained is a custom prompt chosen after seeing test results. Its 9B minus 4B difference was €60.06 (paired bootstrap 95% CI −€50.42 to +€170.89). The [full comparison](results/followups/npd/metrics.json) includes every validation check and the prompt changes. Repeated test use makes these results exploratory.
+
+### 9B reruns on the previous Qwen subset
+
+Each row uses the same 512 TEST cases selected with the 4B tokenizer. The original 4B experiments used different award guidance. These comparisons isolate search methods within 9B. All use the restrained prompt as the starting actor. The first two columns after temperature report the initial answers. The remaining columns report the final judge. All 15 judges returned 512 valid awards.
+
+| T | First | Median | Sequential | Round-robin | Aware | All | Coordinated |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | €9,566.25 | €9,548.28 | €9,647.11 | €9,541.45 | €10,059.22 | €9,863.52 | €10,104.73 |
+| 0.1 | €9,562.93 | €9,480.36 | €9,954.14 | €10,395.35 | €9,399.45 | €9,730.70 | €10,162.54 |
+| 0.7 | €9,610.98 | €9,566.59 | €9,623.96 | €9,597.60 | €9,575.62 | €9,428.75 | €9,368.30 |
+
+### New judge comparisons at actor temperature 0.7
+
+Each column uses a separate set of 512 claims or cases. Within each dataset the same model reuses its cohort. Phi and Qwen have different token-filtered subsets. PARCEL reports macro F1, counting invalid answers as misses. ECtHR reports MAE over valid awards. The 9B seed-44 judge returned 511 valid answers. The remaining ECtHR judges below returned 512.
+
+| Search | Phi PARCEL | Phi ECtHR | 4B PARCEL | 9B ECtHR |
+| --- | --- | --- | --- | --- |
+| Sequential | 60.63% | €8,986.95 | 89.26% | €9,694.67 |
+| Sequential then simultaneous | 60.63% | €8,986.95 | 89.26% | €9,694.67 |
+| Simultaneous seed 42 | 64.16% | €9,070.86 | 82.40% | €9,541.64 |
+| Simultaneous seed 43 | 66.30% | €10,993.89 | 82.40% | €9,587.34 |
+| Simultaneous seed 44 | 67.09% | €16,436.44 | 86.31% | €9,663.05 |
+| Actor feedback | 66.29% | €10,726.81 | 82.40% | €9,587.25 |
+| 13 rounds | 60.59% | €9,690.07 | 83.01% | €9,594.86 |
+
+Warm starts retained the sequential winner in all four comparisons. Increasing to 13 rounds did not reliably help. These are separate runs. Batching and shared caches can change the early scores, especially on ECtHR. The 13-round runs need not replay the first five rounds exactly. The new runs seed the proposer, so their scores can differ from the historical runs.
+
+### Actor count with a fixed judge
+
+Each size uses the first N draws from the initial actor and the same count-neutral judge. These are TEST judge scores. The latency columns in the linked metrics are medians in seconds on 16 DEV cases.
+
+| Actors | Phi PARCEL | Phi ECtHR | 4B PARCEL | 9B ECtHR |
+| --- | --- | --- | --- | --- |
+| 1 | 48.94% | €145,532.92 | 82.86% | €9,583.05 |
+| 2 | 49.36% | €33,007.27 | 83.19% | €9,544.96 |
+| 4 | 50.39% | €10,742.73 | 83.22% | €9,520.25 |
+| 8 | 51.73% | €11,060.51 | 84.60% | €9,547.11 |
+
 ## Selected prompts
 
 The files below store the selected instructions verbatim, including any components that retained their initial wording. Joint files use the same model, dataset and temperature keys as their metrics. Each `program` contains the final instructions. The `changed` list identifies the components that differ from the starting program. The runners add fixed formatting and case data at inference time.

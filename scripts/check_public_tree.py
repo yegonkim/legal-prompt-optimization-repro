@@ -78,6 +78,9 @@ def main():
                 "results/qwen3.5-4b/gepa/prompts.json",
                 "results/joint-reflection/prompts.json",
                 "results/simultaneous/metrics.json",
+                "results/followups/metrics.json",
+                "results/followups/prompts.json",
+                "results/followups/npd/metrics.json",
                 "results/simultaneous/prompts.json",
                 "results/qwen3.5-4b/gepa/sampled/metrics.json",
             }
