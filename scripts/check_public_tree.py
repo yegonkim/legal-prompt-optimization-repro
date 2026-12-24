@@ -79,6 +79,8 @@ def main():
                 "results/joint-reflection/prompts.json",
                 "results/simultaneous/metrics.json",
                 "results/followups/metrics.json",
+                "results/disjoint/metrics.json",
+                "results/disjoint/prompts.json",
                 "results/followups/prompts.json",
                 "results/followups/npd/metrics.json",
                 "results/simultaneous/prompts.json",

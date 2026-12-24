@@ -92,6 +92,11 @@ def run(args):
                          max_proposals=24)
         if arm == "aware":
             joint["reflection_templates"] = joint_templates(cfg["task"]["metric"])
+    elif name == "parcel" and arm in ("generic", "aware", "coordinated"):
+        joint.update(module_selector="coordinated" if arm == "coordinated" else "round_robin",
+                     max_proposals=24)
+        if arm == "aware":
+            joint["reflection_templates"] = joint_templates(cfg["task"]["metric"])
     elif arm in ("generic", "aware", "all", "coordinated"):
         raise ValueError("Specify --historical TEMPERATURE")
     if arm == "large":

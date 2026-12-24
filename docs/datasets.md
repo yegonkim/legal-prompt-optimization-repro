@@ -115,3 +115,17 @@ To download the optional Qwen3.5-4B model separately (about 8.7 GiB), run
 ```bash
 hf download Qwen/Qwen3.5-4B --revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a --max-workers 4
 ```
+
+## PARCEL with held-out opinions
+
+After the [PARCEL download](#download-the-paper-baseline-inputs), generate the two tokenizer eligibility reports. The grouped experiment uses the common eligible pool and ignores previous split assignments.
+
+```bash
+mkdir -p runs/phi-aware runs/paper-gepa
+legal-prompts prepare --dataset parcel --out runs/phi-aware/parcel.jsonl
+legal-prompts prepare --dataset parcel --out runs/paper-gepa/parcel.jsonl \
+  --tokenizer Qwen/Qwen3.5-4B --tokenizer-revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
+PYTHONPATH=. python scripts/parcel_disjoint.py
+```
+
+Existing matching preparation files can be reused. Both 4,096-token filters admitted the same 1,436 claims across 36 of the 85 opinions. The script shuffles sorted citations with seed 42, assigns whole citations to FIT, SELECT, DEV and TEST, shuffles claims within each opinion and samples in rotation to retain 128, 64, 512 and 512 claims. The 220 remaining eligible claims are unused. No opinion appears in two groups. The builder checks for identical opinion text under different citations. The new file is `runs/disjoint/parcel.jsonl`. See the [comparison and commands](../RESULTS.md#parcel-with-held-out-opinions).

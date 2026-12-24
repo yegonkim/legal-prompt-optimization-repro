@@ -93,3 +93,10 @@ runs/
 /results/followups/npd/*
 !/results/followups/npd/metrics.json
 !/docs/followups.md
+!/scripts/parcel_disjoint.py
+!/scripts/export_disjoint.py
+!/tests/test_disjoint.py
+!/results/disjoint/
+/results/disjoint/*
+!/results/disjoint/metrics.json
+!/results/disjoint/prompts.json

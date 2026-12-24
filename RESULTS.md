@@ -1,5 +1,38 @@
 # Experiment results
 
+## PARCEL with held-out opinions
+
+We trained fresh programs on a [shared opinion-disjoint split](docs/datasets.md#parcel-with-held-out-opinions). FIT, SELECT, DEV and TEST contain 5, 3, 14 and 14 different opinions respectively. All figures below are macro F1 on 512 TEST claims. The [metrics](results/disjoint/metrics.json) include DEV, invalid counts, SELECT scores and uncertainty estimates. The [selected prompts](results/disjoint/prompts.json) include each starting program.
+
+| Method | Phi vote | Phi judge | Qwen 4B vote | Qwen 4B judge |
+|---|---:|---:|---:|---:|
+| Sequential | 65.65% | 63.47% | 88.78% | 88.44% |
+| Round-robin | 59.76% | 58.70% | 88.47% | 87.35% |
+| System-aware round-robin | 49.59% | 53.49% | 86.36% | 83.82% |
+| Coordinated | 50.28% | 52.36% | 86.36% | 83.82% |
+| Simultaneous with actor feedback | 64.18% | 62.12% | 86.36% | 83.82% |
+| Simultaneous seed 42 | 61.57% | 62.36% | 86.36% | 83.82% |
+| Simultaneous seed 43 | 62.38% | 59.61% | 86.36% | 83.82% |
+| Simultaneous seed 44 | 65.75% | 67.02% | 86.36% | 83.82% |
+
+The initial single answer scored 47.25% for Phi and 80.19% for Qwen. Initial four-answer votes scored 46.23% and 86.36%. Six Qwen searches retained the initial program, explaining their identical scores. All Phi judges returned valid answers. Qwen had eight invalid judgments for round-robin and five for each other run. Invalid labels count as misses.
+
+The Phi simultaneous judge averaged **63.00%** over seeds 42–44. On seed 42 it exceeded coordinated by 10.00 points (95% CI +5.31 to +14.39, p = 0.0034) and round-robin by 3.66 points (−0.73 to +8.34, p = 0.177). The difference from its own vote was +0.80 points (p = 0.643). The evidence that simultaneous optimization improves on round-robin is weaker here than in the earlier claim split.
+
+We resampled whole opinions for 100,000 paired bootstrap draws and enumerated all 16,384 within-opinion program swaps for two-sided permutation tests. The p-values are unadjusted. There are only 14 independent opinion groups in TEST. Previous experiments had access to overlapping opinions, but these runs started with fresh caches and no earlier optimized prompts. The change from the earlier split also changes claim composition and search trajectories.
+
+To reproduce, prepare the [data](docs/datasets.md#parcel-with-held-out-opinions) and use the [follow-up environment](docs/followups.md). Run the Phi pair on GPU 0 and the Qwen pair on GPU 1 with the default ports. The recorded runs used eight concurrent Gemma sequences per GPU. Scheduling can affect outputs. The search budget was 24 response and 16 judge proposals for sequential, 24 for round-robin and coordinated, and 25 for simultaneous. Each actor used temperature 0.7. Search seeds vary only in the three simultaneous runs. Evaluation draws use seed 42 throughout.
+
+```bash
+export PYTHONPATH=.
+for model in phi qwen; do
+  for arm in cold42 generic aware coordinated sequential feedback cold43 cold44; do
+    python scripts/run_followups.py "$model" parcel "$arm" --data runs/disjoint --out runs/disjoint
+  done
+done
+python scripts/export_disjoint.py
+```
+
 ## Follow-up experiments
 
 The [reproduction guide](docs/followups.md) describes the protocols. The [metrics](results/followups/metrics.json) and [selected prompts](results/followups/prompts.json) cover 43 searches. The metrics include DEV, TEST, valid counts, the previous 62-program oracle analysis, actor counts, tokens and latency. Qwen uses 9B for ECtHR and 4B for PARCEL. All Qwen runs here disable native thinking.
