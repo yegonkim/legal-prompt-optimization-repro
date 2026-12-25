@@ -1,5 +1,7 @@
 # Experiment results
 
+See the [Phi-4 Mini prompt analysis](docs/prompt-analysis.md) for actor roles, disagreement, and cases where the judge changed the outcome.
+
 ## PARCEL with held-out opinions
 
 We trained fresh programs on a [shared opinion-disjoint split](docs/datasets.md#parcel-with-held-out-opinions). FIT, SELECT, DEV and TEST contain 5, 3, 14 and 14 different opinions respectively. All figures below are macro F1 on 512 TEST claims. The [metrics](results/disjoint/metrics.json) include DEV, invalid counts, SELECT scores and uncertainty estimates. The [selected prompts](results/disjoint/prompts.json) include each starting program.
